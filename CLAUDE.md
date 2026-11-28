@@ -148,6 +148,4 @@ diff. See `.claude/skills/README.md`.
 ### House review
 
 `/house-review` — runnable probes for the rules above that break silently.
-Agent-callable: run it yourself right after `/code-review`, against the same
-range. Likewise `/resolve-review-suggestions` once a PR has review threads —
-fix, push and resolve in the same flow rather than handing it to the user.
+Agent-callable: run it right after `/code-review`, against the same range.

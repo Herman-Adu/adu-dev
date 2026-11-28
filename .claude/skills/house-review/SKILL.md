@@ -1,6 +1,6 @@
 ---
 name: house-review
-description: "Runnable probes for the house rules that break silently. Call it yourself right after /code-review, against the same range; do not hand it back to the user."
+description: "Runnable probes for the house rules that break silently. Run it right after /code-review, against the same range."
 ---
 
 # House review
@@ -9,13 +9,14 @@ description: "Runnable probes for the house rules that break silently. Call it y
 breaches by reading. This carries only what reading cannot do: the commands,
 the **silent** failure signatures, and the states you have to look at.
 
-Run it yourself after `/code-review`, against the same range.
-
-**Search tooling.** The user's guardrail hook blocks Bash `grep` and
-`rg` with `--glob`. Run each probe's pattern with the Grep tool instead
-(same regex; scope with `path` and filter out the excluded files by hand).
-The commands below are the patterns, not a requirement to shell out. Every probe gets a
+Run it after `/code-review`, against the same range. Every probe gets a
 verdict; "no files in range" is a verdict.
+
+**Search tooling.** The repo's guardrail hook blocks Bash `grep` and `rg`
+with `--glob`. Run each probe's pattern with the Grep tool: same regex,
+scoped with `path`. Where a probe shows `--glob '!x'`, search and drop
+matches in `x`; where it pipes `| rg -v y`, search the first pattern and
+drop matches that contain `y`.
 
 ## Probes
 

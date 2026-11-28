@@ -1,11 +1,10 @@
 ---
 name: resolve-review-suggestions
 description: >
-  Address unresolved GitHub pull request review threads and close the ones
-  actually fixed. Call it yourself after pushing a PR and after any review
-  (Copilot or human) lands threads on it; do not hand it back to the user.
-  GitHub only. Never merges.
-argument-hint: "<pr-number | pr-url>"
+  Fix and resolve the unresolved review threads on a GitHub pull request,
+  from Copilot or a human. Run it after pushing a PR and whenever a review
+  lands threads. GitHub only.
+argument-hint: "[pr-number | pr-url]"
 ---
 
 # Resolve Review Suggestions
@@ -13,31 +12,25 @@ argument-hint: "<pr-number | pr-url>"
 Load the unresolved review threads on a PR, implement the ones that hold,
 push, and resolve only those. Leave the rest open and report them.
 
-Agent-callable: when you have opened or pushed a PR and a review has landed
-threads, run this yourself — the user should not have to. It still never
-merges, marks ready, or dismisses reviews.
-
-**Two environments.** In Claude Code *cloud* sessions GraphQL is blocked
+**Two environments, detected once in Phase 3.** CCR is the Claude Code
+cloud session's REST route set. In cloud sessions GraphQL is blocked
 (`gh api graphql`, `gh pr view`, `gh pr checkout` return HTTP 403), so the
-thread phases use the harness's CCR REST routes. In *local* sessions the CCR
-routes return 404 and GraphQL works. Phases 3 and 7 try CCR first and fall
-back to GraphQL on a 404. Everything else is
+thread phases use the CCR routes. In local sessions the CCR routes return
+404 and GraphQL works. Everything else is
 `gh api repos/{owner}/{repo}/...` — see `docs/agents/issue-tracker.md`.
 
 Threads only. Top-level PR comments have no resolve action; read them for
 context and summarise them in the report.
 
-**Be automated.** Ask only when the PR argument is missing or invalid, the
+**Be automated.** Ask only when no single PR can be identified, the
 worktree has unrelated dirty changes, or a thread needs a product decision.
 
 ## Phase 1 — Resolve the PR
 
-Take the PR from, in order: an argument (digits, `#123`, or a
-`github.com/<org>/<repo>/pull/<n>` URL); the PR you opened or pushed to in
-this conversation; an exact head-ref lookup,
-`gh api "repos/{o}/{r}/pulls?head={o}:<branch>&state=open"`, which must
-return exactly one. Never guess from a branch name alone; if none of these
-yields exactly one PR, ask. Then:
+Take the PR from an argument (digits, `#123`, or a
+`github.com/<org>/<repo>/pull/<n>` URL), or from the one PR you opened or
+pushed to in this conversation. If that is zero or more than one PR, ask;
+never guess from a branch name. Then:
 
 ```bash
 gh api repos/{o}/{r}/pulls/<n> --jq '{number,title,state,draft,head:.head.ref,base:.base.ref}'
@@ -53,7 +46,7 @@ git branch --show-current
 ```
 
 Switch only when the worktree is clean (`git fetch origin <head>` then
-`git checkout <head>` — `gh pr checkout` is GraphQL and will 403). If there
+`git checkout <head>` — in cloud sessions `gh pr checkout` is GraphQL and will 403). If there
 are unrelated changes, stop and say so. Never stash the user's work.
 
 ## Phase 3 — Load unresolved threads
@@ -63,13 +56,17 @@ gh api repos/{o}/{r}/pulls/<n>/ccr/review_threads
 ```
 
 Returns `[{resolved, outdated, path, line, comment_ids}]`. Keep
-`resolved == false`. **On 404 this is a local session**; use GraphQL instead:
+`resolved == false`. This call decides the mode for Phase 7 too:
+
+- **200**: cloud session. Stay on CCR and REST for the whole run.
+- **404**: local session. Use GraphQL, below, for the whole run.
+- **Anything else** (403, 5xx): stop and report; do not assume local.
 
 ```bash
-gh api graphql -f query='{repository(owner:"{o}",name:"{r}"){pullRequest(number:<n>){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:1){nodes{databaseId body}}}}}}}'
+gh api graphql -f query='{repository(owner:"{o}",name:"{r}"){pullRequest(number:<n>){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:50){nodes{databaseId body}}}pageInfo{hasNextPage endCursor}}}}}'
 ```
 
-Keep `isResolved == false`; the thread `id` is what Phase 7 resolves. Then fetch the bodies, which that route does not carry:
+Keep `isResolved == false`. If `hasNextPage`, repeat with `after:"<endCursor>"` until it is false: a silent cap hides threads. Record each thread's `id` against its comments' `databaseId`s; Phase 7 replies with a comment id and resolves with the thread id. The CCR route carries no bodies, so fetch them:
 
 ```bash
 gh api repos/{o}/{r}/pulls/<n>/comments --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
@@ -140,7 +137,7 @@ Locally (CCR 404), resolve with GraphQL using the thread `id`:
 gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<id>"}){thread{isResolved}}}'
 ```
 
-Re-read the threads afterwards (same route you loaded them from) and confirm `resolved` actually
+Re-read the threads afterwards (same route you loaded them from) and check `resolved` / `isResolved` and confirm `resolved` actually
 flipped. A 200 from a route is not proof the state changed — requesting
 Copilot as a reviewer returns 200 and silently adds nobody.
 
@@ -162,4 +159,4 @@ Validation:
 Pushed: <commit or "no changes">
 ```
 
-Do not merge the PR, mark a draft ready, or dismiss reviews.
+Never merge the PR, mark a draft ready, or dismiss reviews: do not call `PUT .../pulls/<n>/merge`, `gh pr merge` or any merge route. Merging is the user's act.
