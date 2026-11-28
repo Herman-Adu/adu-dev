@@ -1,11 +1,9 @@
 import type { CaseStudy } from "../contract";
 
-type Entry = CaseStudy;
-
 const wrap = (items: readonly string[]) => items.map((value) => ({ value }));
 
 /** Maps a contract entry onto what Strapi 5 puts on the wire. */
-export function toWire(e: Entry) {
+export function toWire(e: CaseStudy) {
   return {
     documentId: `doc-${e.slug}`,
     slug: e.slug,
@@ -42,7 +40,7 @@ type WireCover = {
 export type Wire = Omit<ReturnType<typeof toWire>, "cover"> & { cover: WireCover };
 
 /**
- * A minimal Strapi: honours status, filters on slug / featured / discipline,
+ * A minimal Strapi (ignores `status`; the adapter's request is asserted separately): filters on slug / featured / discipline,
  * the year:desc,slug:asc sort and page pagination — the parts the adapter uses.
  */
 export function fakeStrapi(entries: Wire[], calls: URL[] = []): typeof fetch {
