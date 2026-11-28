@@ -148,4 +148,4 @@ diff. See `.claude/skills/README.md`.
 ### House review
 
 `/house-review` — runnable probes for the rules above that break silently.
-User-invoked; run it after `/code-review`, against the same range.
+Agent-callable: run it right after `/code-review`, against the same range.

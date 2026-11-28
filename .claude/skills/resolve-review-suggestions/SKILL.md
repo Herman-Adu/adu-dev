@@ -1,10 +1,10 @@
 ---
 name: resolve-review-suggestions
 description: >
-  Address unresolved GitHub pull request review threads and close the ones
-  actually fixed. GitHub only; requires an explicit PR number or URL.
-disable-model-invocation: true
-argument-hint: "<pr-number | pr-url>"
+  Fix and resolve the unresolved review threads on a GitHub pull request,
+  from Copilot or a human. Run it after pushing a PR and whenever a review
+  lands threads. GitHub only.
+argument-hint: "[pr-number | pr-url]"
 ---
 
 # Resolve Review Suggestions
@@ -12,22 +12,33 @@ argument-hint: "<pr-number | pr-url>"
 Load the unresolved review threads on a PR, implement the ones that hold,
 push, and resolve only those. Leave the rest open and report them.
 
-Adapted from the upstream skill for this environment: **GraphQL is blocked
-in Claude Code cloud sessions**, so `gh api graphql`, `gh pr view` and
-`gh pr checkout` all return HTTP 403. The two phases that upstream does in
-GraphQL are done here with the harness's CCR REST routes. Everything else is
+**Two environments, detected once in Phase 3.** CCR is the Claude Code
+cloud session's REST route set. In cloud sessions GraphQL is blocked
+(`gh api graphql`, `gh pr view`, `gh pr checkout` return HTTP 403), so the
+thread phases use the CCR routes. In local sessions the CCR routes return
+404 and GraphQL works. Everything else is
 `gh api repos/{owner}/{repo}/...` — see `docs/agents/issue-tracker.md`.
 
 Threads only. Top-level PR comments have no resolve action; read them for
 context and summarise them in the report.
 
-**Be automated.** Ask only when the PR argument is missing or invalid, the
+**Be automated.** Ask only when no single PR can be identified, the
 worktree has unrelated dirty changes, or a thread needs a product decision.
 
 ## Phase 1 — Resolve the PR
 
-Require an argument: digits, `#123`, or a `github.com/<org>/<repo>/pull/<n>`
-URL. Never infer the PR from the branch name. Then:
+Take the PR from an argument (digits, `#123`, or a
+`github.com/<org>/<repo>/pull/<n>` URL), or from the one PR you opened or
+pushed to in this conversation. Failing both, look up the current branch's
+PR exactly, owner-qualified (pass `head` and `state` as fields, never
+interpolated into the URL, so a branch name containing `&` or `#` survives):
+
+```bash
+gh api -X GET repos/{o}/{r}/pulls -f head="{o}:<branch>" -f state=open --jq '[.[]|.number]'
+```
+
+Accept it only when it returns exactly one open PR. If every source yields
+zero or more than one PR, ask; never guess from a branch name alone. Then:
 
 ```bash
 gh api repos/{o}/{r}/pulls/<n> --jq '{number,title,state,draft,head:.head.ref,base:.base.ref}'
@@ -43,7 +54,7 @@ git branch --show-current
 ```
 
 Switch only when the worktree is clean (`git fetch origin <head>` then
-`git checkout <head>` — `gh pr checkout` is GraphQL and will 403). If there
+`git checkout <head>` — in cloud sessions `gh pr checkout` is GraphQL and will 403). If there
 are unrelated changes, stop and say so. Never stash the user's work.
 
 ## Phase 3 — Load unresolved threads
@@ -53,13 +64,23 @@ gh api repos/{o}/{r}/pulls/<n>/ccr/review_threads
 ```
 
 Returns `[{resolved, outdated, path, line, comment_ids}]`. Keep
-`resolved == false`. Then fetch the bodies, which that route does not carry:
+`resolved == false`. This call decides the mode for Phase 7 too:
+
+- **200**: cloud session. Stay on CCR and REST for the whole run.
+- **404**: local session. Use GraphQL, below, for the whole run.
+- **Anything else** (403, 5xx): stop and report; do not assume local.
 
 ```bash
-gh api repos/{o}/{r}/pulls/<n>/comments --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
+gh api graphql -f query='{repository(owner:"{o}",name:"{r}"){pullRequest(number:<n>){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:50){nodes{databaseId body}pageInfo{hasNextPage endCursor}}}pageInfo{hasNextPage endCursor}}}}}'
 ```
 
-Join on `comment_ids`. Read the referenced code at each `path:line`.
+Keep `isResolved == false`. If `hasNextPage`, repeat with `after:"<endCursor>"` until it is false: a silent cap hides threads. Likewise, for each unresolved thread whose `comments.pageInfo.hasNextPage` is true, fetch the rest (`node(id:"<thread id>"){... on PullRequestReviewThread{comments(first:50,after:"<endCursor>"){nodes{databaseId body}pageInfo{hasNextPage endCursor}}}}`) before triage, so the latest reply is read. Record each thread's `id` against its comments' `databaseId`s; Phase 7 replies with a comment id and resolves with the thread id. The CCR route carries no bodies, so fetch them:
+
+```bash
+gh api --paginate "repos/{o}/{r}/pulls/<n>/comments?per_page=100" --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
+```
+
+`--paginate` matters: the default page is 30 comments, and a join against a partial list loses author and diff context. Join on `comment_ids` (in GraphQL mode, on the thread's comment `databaseId`s, which are the same numbers as REST comment `id`s). Read the referenced code at each `path:line`.
 
 ## Phase 4 — Triage, and verify before you believe
 
@@ -118,7 +139,13 @@ gh api repos/{o}/{r}/pulls/<n>/comments/<comment_id>/replies -f body="..."
 gh api --method POST repos/{o}/{r}/pulls/<n>/ccr/comments/<comment_id>/resolve
 ```
 
-Re-read `ccr/review_threads` afterwards and confirm `resolved` actually
+Locally (CCR 404), resolve with GraphQL using the thread `id`:
+
+```bash
+gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<id>"}){thread{isResolved}}}'
+```
+
+Re-read the threads afterwards (same route you loaded them from) and confirm `resolved` (CCR) or `isResolved` (GraphQL) actually
 flipped. A 200 from a route is not proof the state changed — requesting
 Copilot as a reviewer returns 200 and silently adds nobody.
 
@@ -140,4 +167,4 @@ Validation:
 Pushed: <commit or "no changes">
 ```
 
-Do not merge the PR, mark a draft ready, or dismiss reviews.
+Never merge the PR, mark a draft ready, or dismiss reviews: do not call `PUT .../pulls/<n>/merge`, `gh pr merge` or any merge route. Merging is the user's act.

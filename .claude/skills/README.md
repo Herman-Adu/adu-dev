@@ -3,7 +3,9 @@
 Two kinds live here.
 
 **Repo-authored** — written for this repo, edited freely:
-`house-review`, `resolve-review-suggestions`.
+`house-review`, `resolve-review-suggestions`. Both are agent-callable: the
+agent runs them in the flow (`house-review` after `code-review`,
+`resolve-review-suggestions` once a PR has review threads), not the user.
 
 **Vendored** — Matt Pocock's official skills (`mattpocock/skills`,
 engineering + productivity), copied verbatim at the release recorded in
