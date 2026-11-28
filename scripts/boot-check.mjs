@@ -4,11 +4,16 @@
 //   node scripts/boot-check.mjs [port]      # always CONTENT_SOURCE=local
 
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 import { killTree, statusOf } from "./worktree/proc.mjs";
 
 const port = Number(process.argv[2] ?? 4310);
-const ROUTES = ["/", "/work", "/work/momo-audio", "/services", "/platform", "/contact"];
+// Case-study pages come from the local content, so a new entry is checked automatically.
+const slugs = JSON.parse(
+  readFileSync(new URL("../src/features/work/data/work.json", import.meta.url), "utf8"),
+).map((c) => c.slug);
+const ROUTES = ["/", "/work", ...slugs.map((s) => `/work/${s}`), "/services", "/platform", "/contact"];
 
 await main();
 

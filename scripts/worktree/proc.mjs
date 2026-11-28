@@ -1,6 +1,7 @@
 // Process helpers shared by worktree.mjs and boot-check.mjs.
 
 import { execFileSync } from "node:child_process";
+import net from "node:net";
 
 /** True when something answers `expect` (default 200) on http://localhost:<port><route>. */
 export async function probe(port, route = "/", expect = 200) {
@@ -19,6 +20,15 @@ export async function statusOf(port, route = "/") {
   } catch {
     return 0;
   }
+}
+
+/** True when nothing is bound to the port, whatever it would answer over HTTP. */
+export function isPortFree(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once("error", () => resolve(false));
+    srv.listen(port, () => srv.close(() => resolve(true)));
+  });
 }
 
 export function isAlive(pid) {

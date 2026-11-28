@@ -14,7 +14,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { isAlive, killTree, probe } from "./worktree/proc.mjs";
+import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -125,14 +125,22 @@ async function dev(action, dirArg, ...flags) {
   }
   if (action !== "start") die("usage: dev start|stop <worktree>", 2);
 
-  const up = await probe(s.port, s.health, s.expect);
-  const ours = mine && mine.port === s.port && isAlive(mine.pid);
-  if (up && ours) return console.log(`up: http://localhost:${s.port} (already running for this worktree)`);
-  if (up) {
-    console.error(`worktree: port ${s.port} is answering, and it is not this worktree's server. Stop it, or pass --port N`);
+  const alive = mine && isAlive(mine.pid);
+  // Never overwrite the only record of a live server: that would orphan it.
+  if (alive && mine.port !== s.port) {
+    die(`this worktree's server is already running on :${mine.port}; run dev stop first, or use --port ${mine.port}`);
+  }
+  const ours = alive && mine.port === s.port;
+  if (ours && (await probe(s.port, s.health, s.expect))) {
+    return console.log(`up: http://localhost:${s.port} (already running for this worktree)`);
+  }
+  // Occupied means bound, whatever it answers: a 404 or 500 still owns the port.
+  if (!ours && !(await isPortFree(s.port))) {
+    console.error(`worktree: port ${s.port} is in use by another process. Stop it, or pass --port N`);
     throw new Exit(3);
   }
 
+  if (!ours) {
   const log = fs.openSync(path.join(dir, LOG_FILE), "w");
   const [cmd, ...baseArgs] = s.command;
   const args = port === cfgServer.port ? baseArgs : [...baseArgs, "--", "-p", String(port)];
@@ -142,6 +150,7 @@ async function dev(action, dirArg, ...flags) {
   });
   child.unref();
   fs.writeFileSync(pidFile, JSON.stringify({ pid: child.pid, port: s.port }));
+  }
 
   // Gate on the response code, not the port: a listening socket proves nothing.
   for (let i = 0; i < 60; i += 1) {
@@ -156,7 +165,12 @@ async function cleanup(branch) {
   if (!branch) die("usage: cleanup <branch>", 2);
   const root = canonicalRoot();
   const tree = listTrees(root).find((t) => t.branch === branch);
-  if (!tree) die(`no worktree has branch ${branch}`);
+  if (!tree) {
+    // A branch made before worktrees existed (or already removed): only the branch is left.
+    console.error(`worktree: no worktree has ${branch}; removing the branch only`);
+    deleteBranch(root, branch);
+    return;
+  }
   // The refusal is the point: removing the directory the session stands in half-removes it.
   if (isInside(process.cwd(), tree.path)) {
     die(`cwd ${process.cwd()} is inside ${tree.path}. Run from the main checkout: ${root}`, 4);
@@ -178,6 +192,10 @@ ${dirty}`);
   git(["worktree", "prune"], root);
   if (fs.existsSync(tree.path)) die(`${tree.path} is still on disk; remove it by hand once nothing holds it`);
   console.error(`worktree: removed ${tree.path}`);
+  deleteBranch(root, branch);
+}
+
+function deleteBranch(root, branch) {
   try {
     git(["branch", "-d", branch], root);
     console.error(`worktree: deleted local branch ${branch}`);

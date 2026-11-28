@@ -27,6 +27,11 @@ describe("paths", () => {
     expect(isInside(path.resolve("/r/w/ab"), p)).toBe(false);
     expect(isInside(path.resolve("/r/w"), p)).toBe(false);
   });
+  it("treats a child named ..cache as inside, but the parent as outside", () => {
+    const p = path.resolve("/r/w/a");
+    expect(isInside(path.join(p, "..cache"), p)).toBe(true);
+    expect(isInside(path.join(p, ".."), p)).toBe(false);
+  });
   it("refuses to nest under an existing worktree", () => {
     const wts = [{ path: path.resolve("/r/worktrees/fix-1-a"), branch: "fix/1-a" }];
     expect(nestingProblem(path.resolve("/r/worktrees/fix-1-a/sub"), wts)).toMatch(/falls under/);

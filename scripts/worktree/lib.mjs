@@ -28,7 +28,9 @@ const norm = (p) => {
 /** True when `child` is `parent` or lives under it. */
 export function isInside(child, parent) {
   const rel = path.relative(norm(parent), norm(child));
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  // ".." is the parent; a child may legitimately be named "..cache"
+  const escapes = rel === ".." || rel.startsWith(".." + path.sep);
+  return rel === "" || (!escapes && !path.isAbsolute(rel));
 }
 
 /** `git worktree list --porcelain` -> [{ path, branch|null }] */

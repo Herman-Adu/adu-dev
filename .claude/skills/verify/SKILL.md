@@ -26,8 +26,8 @@ ask for it; the current directory may be the main checkout.
 `npm run verify` runs `scripts/verify.mjs`: the steps in order, `CONTENT_SOURCE=local`
 forced for all of them even if a copied `.env.local` says otherwise, naming the
 failing step. `scripts/boot-check.mjs` serves the production build on :4310 and
-requires a `200` from `/`, `/work`, `/work/momo-audio`, `/services`, `/platform`
-and `/contact`. It refuses a busy port rather than failing confusingly; pass a free
+requires a `200` from `/`, `/work`, every case study in `work.json`, `/services`,
+`/platform` and `/contact`. It refuses a busy port rather than failing confusingly; pass a free
 port as its first argument.
 
 ## Report
