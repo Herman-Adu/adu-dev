@@ -30,10 +30,11 @@ worktree has unrelated dirty changes, or a thread needs a product decision.
 Take the PR from an argument (digits, `#123`, or a
 `github.com/<org>/<repo>/pull/<n>` URL), or from the one PR you opened or
 pushed to in this conversation. Failing both, look up the current branch's
-PR exactly, owner-qualified:
+PR exactly, owner-qualified (pass `head` and `state` as fields, never
+interpolated into the URL, so a branch name containing `&` or `#` survives):
 
 ```bash
-gh api "repos/{o}/{r}/pulls?head={o}:<branch>&state=open" --jq '[.[]|.number]'
+gh api -X GET repos/{o}/{r}/pulls -f head="{o}:<branch>" -f state=open --jq '[.[]|.number]'
 ```
 
 Accept it only when it returns exactly one open PR. If every source yields
