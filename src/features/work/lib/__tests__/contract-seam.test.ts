@@ -6,11 +6,13 @@ import { fakeStrapi, toWire, type Wire } from "./fake-strapi";
 import { fixture } from "./fixture";
 
 /** Both adapters read the fixture; the real work.json is checked separately. */
-async function load() {
+async function load({ cms = true } = {}) {
   vi.resetModules();
   vi.doMock("../../data/work.json", () => ({ default: fixture }));
-  vi.stubEnv("STRAPI_URL", "https://cms.test");
-  vi.stubEnv("STRAPI_API_TOKEN", "t");
+  if (cms) {
+    vi.stubEnv("STRAPI_URL", "https://cms.test");
+    vi.stubEnv("STRAPI_API_TOKEN", "t");
+  }
   const local = (await import("../source.local")).localCaseStudySource;
   const strapi = (await import("../source.strapi")).strapiCaseStudySource;
   return { local, strapi };
@@ -46,10 +48,13 @@ describe("local adapter", () => {
   });
 
   it("works with no back end and no Strapi env", async () => {
+    vi.stubEnv("STRAPI_URL", undefined);
+    vi.stubEnv("STRAPI_API_TOKEN", undefined);
+    vi.stubEnv("CONTENT_SOURCE", "local");
     vi.stubGlobal("fetch", () => {
       throw new Error("local source must not touch the network");
     });
-    const { local } = await load();
+    const { local } = await load({ cms: false });
     const list = await local.list();
     expect(list.length).toBe(fixture.length);
     for (const s of list) expect(() => CaseStudySummary.parse(s)).not.toThrow();

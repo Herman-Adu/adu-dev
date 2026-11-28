@@ -40,7 +40,7 @@ type WireCover = {
 export type Wire = Omit<ReturnType<typeof toWire>, "cover"> & { cover: WireCover };
 
 /**
- * A minimal Strapi (ignores `status`; the adapter's request is asserted separately): filters on slug / featured / discipline,
+ * A minimal Strapi (ignores `status`, which the adapter's request test asserts; throws if a list/slugs request omits the contract sort): filters on slug / featured / discipline,
  * the year:desc,slug:asc sort and page pagination — the parts the adapter uses.
  */
 export function fakeStrapi(entries: Wire[], calls: URL[] = []): typeof fetch {
@@ -56,7 +56,14 @@ export function fakeStrapi(entries: Wire[], calls: URL[] = []): typeof fetch {
     const d = p.get("filters[disciplines][value][$eq]");
     if (d) rows = rows.filter((r) => r.disciplines.some((x) => x.value === d));
 
-    rows.sort((a, b) => b.year - a.year || a.slug.localeCompare(b.slug));
+    // Only sort when the adapter asked for exactly the order the contract
+    // promises. A bySlug request is a single-row filter and may omit it.
+    if (!slug) {
+      if (p.get("sort[0]") !== "year:desc" || p.get("sort[1]") !== "slug:asc") {
+        throw new Error("adapter must request sort year:desc then slug:asc");
+      }
+      rows.sort((a, b) => b.year - a.year || a.slug.localeCompare(b.slug));
+    }
 
     const size = Number(p.get("pagination[pageSize]") ?? 25);
     const page = Number(p.get("pagination[page]") ?? 1);
