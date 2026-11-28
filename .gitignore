@@ -39,3 +39,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# worktree dev server state (scripts/worktree.mjs)
+.dev-server.json
+.dev-server.log

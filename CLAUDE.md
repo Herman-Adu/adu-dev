@@ -145,6 +145,14 @@ Matt Pocock's skills live in `.claude/skills/`, pinned to a release in
 fails on drift. Upgrade with `npm run skills:pull -- <tag>` and review the
 diff. See `.claude/skills/README.md`.
 
+### Work chain
+
+One issue, one worktree, one PR. The stations are user-invoked, in order:
+`/start-work <n>`, `/implement <n> in <worktree path>`, `/make-pr`,
+`/resolve-review-suggestions <pr>`, `/verify <path>`, then `/finish-work <n>`
+from the main checkout, never from inside the worktree it removes. Mechanics
+are `scripts/worktree.mjs`; `npm run verify` is the app-level gate.
+
 ### House review
 
 `/house-review` — runnable probes for the rules above that break silently.

@@ -12,7 +12,9 @@
     "house-rules": "node scripts/house-rules.mjs",
     "skills:check": "node scripts/skills-vendor.mjs check",
     "skills:pull": "node scripts/skills-vendor.mjs pull",
-    "test": "vitest run"
+    "test": "vitest run",
+    "boot-check": "node scripts/boot-check.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
