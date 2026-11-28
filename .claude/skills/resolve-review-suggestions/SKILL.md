@@ -72,7 +72,7 @@ Keep `isResolved == false`. If `hasNextPage`, repeat with `after:"<endCursor>"` 
 gh api repos/{o}/{r}/pulls/<n>/comments --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
 ```
 
-Join on `comment_ids`. Read the referenced code at each `path:line`.
+Join on `comment_ids` (in GraphQL mode, on the thread's comment `databaseId`s, which are the same numbers as REST comment `id`s). Read the referenced code at each `path:line`.
 
 ## Phase 4 — Triage, and verify before you believe
 
@@ -137,7 +137,7 @@ Locally (CCR 404), resolve with GraphQL using the thread `id`:
 gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<id>"}){thread{isResolved}}}'
 ```
 
-Re-read the threads afterwards (same route you loaded them from) and check `resolved` / `isResolved` and confirm `resolved` actually
+Re-read the threads afterwards (same route you loaded them from) and confirm `resolved` (CCR) or `isResolved` (GraphQL) actually
 flipped. A 200 from a route is not proof the state changed — requesting
 Copilot as a reviewer returns 200 and silently adds nobody.
 
