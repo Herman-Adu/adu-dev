@@ -1,0 +1,73 @@
+---
+name: make-pr
+description: "Commit, push and open the pull request for the current branch. Station 3 of the work chain."
+argument-hint: "[issue-number]"
+disable-model-invocation: true
+---
+
+# Make PR
+
+Station 3. Run it from the worktree (or pass its absolute path to every git
+command with `git -C`). REST only: `gh api`, never `gh pr` (see
+`docs/agents/issue-tracker.md`).
+
+**Be automated.** Ask only if the issue link cannot be resolved or the diff is
+too large to summarise with confidence.
+
+## 1. Context
+
+- Branch: `git branch --show-current`. On `main`: stop, "switch to a feature branch".
+- Issue: the digits after the `/` in `<type>/<n>-<slug>`; fetch
+  `gh api repos/{owner}/{repo}/issues/<n>` and check the title relates to the diff.
+- Diff: `git diff origin/main...HEAD --stat`, `git status --short`, `git log origin/main..HEAD --oneline`; read the diff.
+
+## 2. Local gate before pushing
+
+```bash
+npm run typecheck && npm test && npm run house-rules && npm run skills:check
+```
+
+Fix failures first. The full `npm run verify` is the `verify` station; do not
+duplicate it here. Run `/house-review` after `/code-review` on the same range
+(both agent-callable) and fix what they find before opening the PR.
+
+## 3. Commits
+
+Skip if the tree is clean. Group by one logical context per commit; lockfile and
+`package.json` changes go in their own `chore(deps)` commit. Stage explicit
+files, never `-A`. Conventional Commits, subject under 50 chars, ending with the
+attribution line the session gives. On a hook failure fix and make a **new**
+commit; never `--amend`, never `--no-verify`.
+
+## 4. Push and open
+
+```bash
+git push -u origin HEAD
+```
+
+Rejected as non-fast-forward: stop and tell the user. Never force-push.
+
+Title: a Conventional Commit, at most 72 chars after the type; the conventions
+check validates it and the `<type>/<issue>-<slug>` branch. Body: fill `.github/pull_request_template.md`
+exactly, WHY before WHAT; tick only what the diff satisfies; add `Closes #<n>`.
+
+```bash
+gh api repos/{owner}/{repo}/pulls --input <tmpfile.json>   # title, head, base=main, body
+```
+
+Build the JSON in a temp file so newlines and backticks survive. Open it as a
+**ready** PR, not a draft: adu-dev CI has no draft gate, and Copilot reviews on
+push (a workflow, not a request: `requested_reviewers` returns 200 and adds
+nobody).
+
+## 5. Report
+
+```
+PR:      <url>
+Branch:  <branch> -> main
+Commits: <n>
+Issue:   #<n> <title>
+Next:    resolve-review-suggestions <pr>, then verify, then finish-work <n>
+```
+
+Never push to `main`. Never force. If a hook fails twice, stop and report.

@@ -3,9 +3,16 @@
 Two kinds live here.
 
 **Repo-authored** — written for this repo, edited freely:
-`house-review`, `resolve-review-suggestions`. Both are agent-callable: the
-agent runs them in the flow (`house-review` after `code-review`,
+`house-review` and `resolve-review-suggestions` are agent-callable: the agent
+runs them in the flow (`house-review` after `code-review`,
 `resolve-review-suggestions` once a PR has review threads), not the user.
+
+The **work chain** is ported from the Notum testbed and is user-invoked, one
+station per command, because the user drives the rungs: `start-work`, then
+`/implement`, `make-pr`, `resolve-review-suggestions`, `verify`,
+`finish-work`. Mechanics are code, not prose: `scripts/worktree.mjs` and
+`worktree.config.json`. Deliberately not ported: pnpm/Turborepo, Docker preview
+QA and the draft-PR CI gate, which are Notum's and not adu-dev's.
 
 **Vendored** — Matt Pocock's official skills (`mattpocock/skills`,
 engineering + productivity), copied verbatim at the release recorded in

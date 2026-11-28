@@ -1,0 +1,12 @@
+{
+  "base": "main",
+  "copy": [".env.local", ".env"],
+  "postSetup": [["npm", "ci", "--prefer-offline"]],
+  "clearOnReuse": [".next"],
+  "devServer": {
+    "command": ["npm", "run", "dev"],
+    "port": 3000,
+    "health": "/",
+    "expect": 200
+  }
+}
