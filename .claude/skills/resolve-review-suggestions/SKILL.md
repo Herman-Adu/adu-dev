@@ -29,8 +29,15 @@ worktree has unrelated dirty changes, or a thread needs a product decision.
 
 Take the PR from an argument (digits, `#123`, or a
 `github.com/<org>/<repo>/pull/<n>` URL), or from the one PR you opened or
-pushed to in this conversation. If that is zero or more than one PR, ask;
-never guess from a branch name. Then:
+pushed to in this conversation. Failing both, look up the current branch's
+PR exactly, owner-qualified:
+
+```bash
+gh api "repos/{o}/{r}/pulls?head={o}:<branch>&state=open" --jq '[.[]|.number]'
+```
+
+Accept it only when it returns exactly one open PR. If every source yields
+zero or more than one PR, ask; never guess from a branch name alone. Then:
 
 ```bash
 gh api repos/{o}/{r}/pulls/<n> --jq '{number,title,state,draft,head:.head.ref,base:.base.ref}'
@@ -63,10 +70,10 @@ Returns `[{resolved, outdated, path, line, comment_ids}]`. Keep
 - **Anything else** (403, 5xx): stop and report; do not assume local.
 
 ```bash
-gh api graphql -f query='{repository(owner:"{o}",name:"{r}"){pullRequest(number:<n>){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:50){nodes{databaseId body}}}pageInfo{hasNextPage endCursor}}}}}'
+gh api graphql -f query='{repository(owner:"{o}",name:"{r}"){pullRequest(number:<n>){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:50){nodes{databaseId body}pageInfo{hasNextPage endCursor}}}pageInfo{hasNextPage endCursor}}}}}'
 ```
 
-Keep `isResolved == false`. If `hasNextPage`, repeat with `after:"<endCursor>"` until it is false: a silent cap hides threads. Record each thread's `id` against its comments' `databaseId`s; Phase 7 replies with a comment id and resolves with the thread id. The CCR route carries no bodies, so fetch them:
+Keep `isResolved == false`. If `hasNextPage`, repeat with `after:"<endCursor>"` until it is false: a silent cap hides threads. Likewise, for each unresolved thread whose `comments.pageInfo.hasNextPage` is true, fetch the rest (`node(id:"<thread id>"){... on PullRequestReviewThread{comments(first:50,after:"<endCursor>"){nodes{databaseId body}pageInfo{hasNextPage endCursor}}}}`) before triage, so the latest reply is read. Record each thread's `id` against its comments' `databaseId`s; Phase 7 replies with a comment id and resolves with the thread id. The CCR route carries no bodies, so fetch them:
 
 ```bash
 gh api repos/{o}/{r}/pulls/<n>/comments --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
