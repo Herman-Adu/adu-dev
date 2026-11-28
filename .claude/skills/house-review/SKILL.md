@@ -1,7 +1,6 @@
 ---
 name: house-review
-description: "Runnable probes for the house rules that break silently. Supplements /code-review; run after it."
-disable-model-invocation: true
+description: "Runnable probes for the house rules that break silently. Call it yourself right after /code-review, against the same range; do not hand it back to the user."
 ---
 
 # House review
@@ -10,7 +9,12 @@ disable-model-invocation: true
 breaches by reading. This carries only what reading cannot do: the commands,
 the **silent** failure signatures, and the states you have to look at.
 
-Run it after `/code-review`, against the same range. Every probe gets a
+Run it yourself after `/code-review`, against the same range.
+
+**Search tooling.** The user's guardrail hook blocks Bash `grep` and
+`rg` with `--glob`. Run each probe's pattern with the Grep tool instead
+(same regex; scope with `path` and filter out the excluded files by hand).
+The commands below are the patterns, not a requirement to shell out. Every probe gets a
 verdict; "no files in range" is a verdict.
 
 ## Probes
