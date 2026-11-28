@@ -77,10 +77,10 @@ gh api graphql -f query='{repository(owner:"{o}",name:"{r}"){pullRequest(number:
 Keep `isResolved == false`. If `hasNextPage`, repeat with `after:"<endCursor>"` until it is false: a silent cap hides threads. Likewise, for each unresolved thread whose `comments.pageInfo.hasNextPage` is true, fetch the rest (`node(id:"<thread id>"){... on PullRequestReviewThread{comments(first:50,after:"<endCursor>"){nodes{databaseId body}pageInfo{hasNextPage endCursor}}}}`) before triage, so the latest reply is read. Record each thread's `id` against its comments' `databaseId`s; Phase 7 replies with a comment id and resolves with the thread id. The CCR route carries no bodies, so fetch them:
 
 ```bash
-gh api repos/{o}/{r}/pulls/<n>/comments --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
+gh api --paginate "repos/{o}/{r}/pulls/<n>/comments?per_page=100" --jq '[.[] | {id, path, line, user: .user.login, body, diff_hunk}]'
 ```
 
-Join on `comment_ids` (in GraphQL mode, on the thread's comment `databaseId`s, which are the same numbers as REST comment `id`s). Read the referenced code at each `path:line`.
+`--paginate` matters: the default page is 30 comments, and a join against a partial list loses author and diff context. Join on `comment_ids` (in GraphQL mode, on the thread's comment `databaseId`s, which are the same numbers as REST comment `id`s). Read the referenced code at each `path:line`.
 
 ## Phase 4 — Triage, and verify before you believe
 
