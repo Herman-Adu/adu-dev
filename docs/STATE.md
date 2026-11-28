@@ -17,9 +17,11 @@ backend research: `docs/research/strapi-mcp-and-nextjs-workflow.md`.
 Done 2026-11-27: overlapping plugins retired, MCP servers moved to
 project or local scope, global git guardrail hook, CI hardened (#17),
 `main` protected (required `verify` + `conventions`, squash-only).
-Next: #16 (forge-scene lint, then lint joins CI) as the first ticket
-through the new flow; vendor Matt's skills into this repo; Phase 0
-(Vitest, labels); Phase 1 (spine on a sandbox repo).
+Phase 0 done 2026-11-28 (#33): Vitest at the contract seam (`npm test`,
+in CI) and the labels `ready-for-agent`, `factory`, `factory:needs-human`,
+`surface:{strapi-schema,ui,content,infra,docs}`. Next: #16 (forge-scene
+lint, then lint joins CI) as the first ticket through the new flow;
+Phase 1 (spine on a sandbox repo).
 
 ## Where this is
 

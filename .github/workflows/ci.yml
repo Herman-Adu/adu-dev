@@ -41,6 +41,10 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # Contract-seam tests: each adapter's parse and local-vs-Strapi parity.
+      - name: Test
+        run: npm test
+
       # The rules that pass tsc and next build while still being wrong.
       - name: House rules
         run: npm run house-rules
