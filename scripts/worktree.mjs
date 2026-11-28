@@ -14,6 +14,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { isAlive, killTree, probe } from "./worktree/proc.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -29,9 +30,17 @@ const loadConfig = (root) =>
 
 const listTrees = (root) => parseWorktrees(git(["worktree", "list", "--porcelain"], root));
 
+class Exit extends Error {
+  constructor(code) {
+    super(`exit ${code}`);
+    this.code = code;
+  }
+}
+
+/** Report and unwind to the top level. Never process.exit: it races pending fetches on Windows. */
 function die(msg, code = 1) {
   console.error(`worktree: ${msg}`);
-  process.exit(code);
+  throw new Exit(code);
 }
 
 function name(issue) {
@@ -48,19 +57,28 @@ function create(branch, baseArg) {
   const root = canonicalRoot();
   const cfg = loadConfig(root);
   const base = baseArg ?? cfg.base ?? "main";
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(base)) die(`"${base}" is not a usable base branch name`, 2);
   const dir = worktreeDir(root, branch);
 
   const trees = listTrees(root);
+  const existing = trees.find((t) => t.branch === branch);
+  if (existing) {
+    // Resume: a half-finished create (e.g. npm ci failed) is finished, not refused.
+    console.error(`worktree: ${branch} already has a worktree, resuming setup`);
+    return setup(cfg, root, existing.path);
+  }
   const nest = nestingProblem(dir, trees);
   if (nest) die(`refusing to nest: ${nest}`);
-  if (trees.some((t) => t.branch === branch)) die(`branch ${branch} already has a worktree`);
-  if (fs.existsSync(dir)) die(`${dir} already exists`);
+  if (fs.existsSync(dir)) die(`${dir} exists but is not a worktree of this repo`);
 
-  git(["fetch", "origin", base], root);
+  git(["fetch", "origin", "--", base], root);
   // Cut from origin/<base>, not the local branch: a stale local main must not matter.
   git(["worktree", "add", "-b", branch, dir, `origin/${base}`], root);
   console.error(`worktree: created ${dir} from origin/${base}`);
+  setup(cfg, root, dir);
+}
 
+function setup(cfg, root, dir) {
   for (const rel of cfg.copy ?? []) {
     const src = path.join(root, rel);
     if (fs.existsSync(src)) {
@@ -70,34 +88,17 @@ function create(branch, baseArg) {
   }
   for (const [cmd, ...args] of cfg.postSetup ?? []) {
     console.error(`worktree: ${[cmd, ...args].join(" ")}`);
-    execFileSync(cmd, args, { cwd: dir, stdio: ["ignore", 2, 2], shell: process.platform === "win32" });
+    try {
+      execFileSync(cmd, args, { cwd: dir, stdio: ["ignore", 2, 2], shell: process.platform === "win32" });
+    } catch {
+      die(`setup step failed: ${[cmd, ...args].join(" ")}. The worktree exists at ${dir}; fix the cause and re-run create for the same branch to resume`);
+    }
   }
   console.log(dir);
 }
 
 const PID_FILE = ".dev-server.json";
 const LOG_FILE = ".dev-server.log";
-
-async function probe(port, health, expect) {
-  try {
-    const res = await fetch(`http://localhost:${port}${health}`, { signal: AbortSignal.timeout(3000) });
-    return res.status === expect;
-  } catch {
-    return false;
-  }
-}
-
-function killTree(pid) {
-  try {
-    if (process.platform === "win32") {
-      execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
-    } else {
-      process.kill(-pid, "SIGTERM");
-    }
-  } catch {
-    /* already gone */
-  }
-}
 
 /** Exit 0 up, 3 port belongs to someone else, 1 started but unhealthy. */
 async function dev(action, dirArg, ...flags) {
@@ -109,10 +110,15 @@ async function dev(action, dirArg, ...flags) {
   if (!Number.isInteger(port) || port < 1024) die("--port needs an integer >= 1024", 2);
   const s = { ...cfgServer, port };
   const pidFile = path.join(dir, PID_FILE);
-  const mine = fs.existsSync(pidFile) ? JSON.parse(fs.readFileSync(pidFile, "utf8")) : null;
+  let mine = null;
+  try {
+    mine = JSON.parse(fs.readFileSync(pidFile, "utf8"));
+  } catch {
+    /* no state file, or unreadable: treat as not running */
+  }
 
   if (action === "stop") {
-    if (mine) killTree(mine.pid);
+    if (mine && isAlive(mine.pid)) killTree(mine.pid);
     fs.rmSync(pidFile, { force: true });
     console.error(`worktree: dev server stopped for ${dir}`);
     return;
@@ -120,11 +126,11 @@ async function dev(action, dirArg, ...flags) {
   if (action !== "start") die("usage: dev start|stop <worktree>", 2);
 
   const up = await probe(s.port, s.health, s.expect);
-  if (up && mine) return console.log(`up: http://localhost:${s.port} (already running for this worktree)`);
+  const ours = mine && mine.port === s.port && isAlive(mine.pid);
+  if (up && ours) return console.log(`up: http://localhost:${s.port} (already running for this worktree)`);
   if (up) {
     console.error(`worktree: port ${s.port} is answering, and it is not this worktree's server. Stop it, or pass --port N`);
-    process.exitCode = 3; // not process.exit: it races pending fetches on Windows (libuv assertion)
-    return;
+    throw new Exit(3);
   }
 
   const log = fs.openSync(path.join(dir, LOG_FILE), "w");
@@ -143,7 +149,7 @@ async function dev(action, dirArg, ...flags) {
     await new Promise((r) => setTimeout(r, 1000));
   }
   console.error(`worktree: started but not answering ${s.expect} on :${s.port}; see ${path.join(dir, LOG_FILE)}`);
-  process.exitCode = 1;
+  throw new Exit(1);
 }
 
 async function cleanup(branch) {
@@ -157,8 +163,20 @@ async function cleanup(branch) {
   }
   await dev("stop", tree.path);
   fs.rmSync(path.join(tree.path, LOG_FILE), { force: true }); // our own state must not block removal
-  git(["worktree", "remove", tree.path], root); // no --force: a dirty tree is refused, not destroyed
+  // No --force: a dirty tree is refused, never destroyed.
+  const dirty = git(["-C", tree.path, "status", "--porcelain"], root);
+  if (dirty) die(`${tree.path} has uncommitted or untracked files; commit or remove them first:
+${dirty}`);
+  try {
+    git(["worktree", "remove", tree.path], root);
+  } catch (e) {
+    // On Windows git can unregister the tree and then fail to delete a directory a
+    // just-killed dev server still holds. Once unregistered, finish the delete with retries.
+    if (listTrees(root).some((t) => t.branch === branch)) throw e;
+    fs.rmSync(tree.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
   git(["worktree", "prune"], root);
+  if (fs.existsSync(tree.path)) die(`${tree.path} is still on disk; remove it by hand once nothing holds it`);
   console.error(`worktree: removed ${tree.path}`);
   try {
     git(["branch", "-d", branch], root);
@@ -182,5 +200,9 @@ try {
   else if (cmd === "cleanup") await cleanup(...rest);
   else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch>", 2);
 } catch (e) {
-  die(String(e.stderr ?? e.message ?? e).trim());
+  if (e instanceof Exit) process.exitCode = e.code;
+  else {
+    console.error(`worktree: ${String(e.stderr ?? e.message ?? e).trim()}`);
+    process.exitCode = 1;
+  }
 }

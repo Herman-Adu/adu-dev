@@ -1,66 +1,57 @@
 // Boot check: serve the production build and require a 200 from every public route.
 // A green build proves it compiles; this proves it answers. Run after `npm run build`.
 //
-//   CONTENT_SOURCE=local node scripts/boot-check.mjs [port]
+//   node scripts/boot-check.mjs [port]      # always CONTENT_SOURCE=local
 
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
+
+import { killTree, statusOf } from "./worktree/proc.mjs";
 
 const port = Number(process.argv[2] ?? 4310);
 const ROUTES = ["/", "/work", "/work/momo-audio", "/services", "/platform", "/contact"];
 
-const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
-  stdio: ["ignore", "pipe", "pipe"],
-  windowsHide: true,
-  env: { ...process.env, CONTENT_SOURCE: process.env.CONTENT_SOURCE ?? "local" },
-});
-let log = "";
-child.stdout.on("data", (d) => (log += d));
-child.stderr.on("data", (d) => (log += d));
+await main();
 
-function stop() {
-  try {
-    if (process.platform === "win32") {
-      execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-    } else child.kill("SIGTERM");
-  } catch {
-    /* already gone */
+async function main() {
+  // Refuse before spawning: a foreign process on the port would make every probe lie.
+  if ((await statusOf(port)) !== 0) {
+    console.error(`boot check refused: something is already answering on :${port}. Pass a free port: node scripts/boot-check.mjs <port>`);
+    process.exitCode = 2;
+    return;
   }
-}
 
-let lastErr = "";
-const status = async (route) => {
-  try {
-    return (await fetch(`http://localhost:${port}${route}`, { signal: AbortSignal.timeout(5000) })).status;
-  } catch (e) {
-    lastErr = String(e.cause?.code ?? e.message);
-    return 0;
+  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32", // POSIX: its own group, so killTree reaches children
+    windowsHide: true,
+    env: { ...process.env, CONTENT_SOURCE: "local" },
+  });
+  let log = "";
+  child.stdout.on("data", (d) => (log += d));
+  child.stderr.on("data", (d) => (log += d));
+
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i += 1) {
+    ready = (await statusOf(port)) === 200;
+    if (!ready) await new Promise((r) => setTimeout(r, 1000));
   }
-};
 
-if ((await status("/")) !== 0) {
-  stop();
-  console.error(`boot check refused: something is already answering on :${port}. Pass a free port: node scripts/boot-check.mjs <port>`);
-  process.exit(2);
-}
-
-let ready = false;
-for (let i = 0; i < 60 && !ready; i += 1) {
-  ready = (await status("/")) === 200;
-  if (!ready) await new Promise((r) => setTimeout(r, 1000));
-}
-
-const failures = [];
-if (!ready) failures.push(`server never answered 200 on / (${lastErr})`);
-else {
-  for (const route of ROUTES) {
-    const s = await status(route);
-    console.log(`${s === 200 ? "ok  " : "FAIL"} ${s} ${route}`);
-    if (s !== 200) failures.push(`${route} -> ${s}`);
+  const failures = [];
+  if (!ready) failures.push("server never answered 200 on /");
+  else {
+    for (const route of ROUTES) {
+      const s = await statusOf(port, route);
+      console.log(`${s === 200 ? "ok  " : "FAIL"} ${s} ${route}`);
+      if (s !== 200) failures.push(`${route} -> ${s}`);
+    }
   }
+  killTree(child.pid);
+
+  if (failures.length) {
+    console.error(`boot check failed: ${failures.join("; ")}\n--- server log ---\n${log.slice(-1500)}`);
+    process.exitCode = 1;
+  } else {
+    console.log("boot check ok");
+  }
+
 }
-stop();
-if (failures.length) {
-  console.error(`boot check failed: ${failures.join("; ")}\n--- server log ---\n${log.slice(-1500)}`);
-  process.exit(1);
-}
-console.log("boot check ok");

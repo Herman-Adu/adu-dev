@@ -16,6 +16,7 @@ too large to summarise with confidence.
 
 ## 1. Context
 
+- Run `git fetch origin main` first, so every diff below is against the current base.
 - Branch: `git branch --show-current`. On `main`: stop, "switch to a feature branch".
 - Issue: the digits after the `/` in `<type>/<n>-<slug>`; fetch
   `gh api repos/{owner}/{repo}/issues/<n>` and check the title relates to the diff.
@@ -50,6 +51,10 @@ Rejected as non-fast-forward: stop and tell the user. Never force-push.
 Title: a Conventional Commit, at most 72 chars after the type; the conventions
 check validates it and the `<type>/<issue>-<slug>` branch. Body: fill `.github/pull_request_template.md`
 exactly, WHY before WHAT; tick only what the diff satisfies; add `Closes #<n>`.
+
+First check whether the branch already has an open PR
+(`gh api -X GET repos/{owner}/{repo}/pulls -f head="<owner>:<branch>" -f state=open`).
+If it does, push and report it; otherwise create it:
 
 ```bash
 gh api repos/{owner}/{repo}/pulls --input <tmpfile.json>   # title, head, base=main, body

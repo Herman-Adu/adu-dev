@@ -11,16 +11,21 @@ Station 5. CI proves the PR compiles; this proves the app **answers**. It is the
 same command list the CI `verify` job and the factory gate run, plus the boot
 check CI does not.
 
+The worktree's dev server shares its `.next` directory with the build, so stop it
+first and start it again after:
+
 ```bash
+node scripts/worktree.mjs dev stop "<worktree path>"
 cd "<worktree path>" && npm run verify
+node scripts/worktree.mjs dev start "<worktree path>"
 ```
 
 (One `cd` inside the one command is fine; it does not persist.) With no path,
-use the current branch's worktree from `git worktree list`.
+ask for it; the current directory may be the main checkout.
 
-`npm run verify` = `typecheck && test && house-rules && skills:check && build &&
-boot-check`. The build runs under `CONTENT_SOURCE=local`, so it must pass with no
-back end. `scripts/boot-check.mjs` serves the production build on :4310 and
+`npm run verify` runs `scripts/verify.mjs`: the steps in order, `CONTENT_SOURCE=local`
+forced for all of them even if a copied `.env.local` says otherwise, naming the
+failing step. `scripts/boot-check.mjs` serves the production build on :4310 and
 requires a `200` from `/`, `/work`, `/work/momo-audio`, `/services`, `/platform`
 and `/contact`. It refuses a busy port rather than failing confusingly; pass a free
 port as its first argument.

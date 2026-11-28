@@ -14,7 +14,7 @@
     "skills:pull": "node scripts/skills-vendor.mjs pull",
     "test": "vitest run",
     "boot-check": "node scripts/boot-check.mjs",
-    "verify": "npm run typecheck && npm test && npm run house-rules && npm run skills:check && npm run build && npm run boot-check"
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

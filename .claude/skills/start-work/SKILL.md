@@ -24,7 +24,8 @@ this skill writes none. Mechanics live in `scripts/worktree.mjs` and
 
 Never invent a branch name or an issue number. With no argument, ask.
 
-If the branch already has a worktree (`git worktree list`), reuse it: skip to 4.
+If the branch already has a worktree (`git worktree list`), reuse it: run step 3 (it
+is idempotent), then report in step 4.
 
 ## 2. Create the worktree
 
@@ -32,7 +33,8 @@ If the branch already has a worktree (`git worktree list`), reuse it: skip to 4.
 node scripts/worktree.mjs create <branch>
 ```
 
-Cuts from `origin/main` (never the local branch), places the tree at
+Cuts from `origin/<base>` (`base` in `worktree.config.json`, `main` by default; never the local
+branch), places the tree at
 `<repo-parent>/worktrees/<type>-<n>-<slug>`, refuses to nest, copies
 `.env.local`/`.env` if present and runs `npm ci`. The last stdout line is the
 absolute path. Do not `cd` there: a `cd` does not persist between tool calls,
@@ -45,15 +47,15 @@ node scripts/worktree.mjs dev start "<absolute worktree path>"
 ```
 
 Quote the path; Windows paths contain spaces. Gates on a `200` from `/`, not on
-an open port. Exit `0` up; `3` another process owns :3000 (name it, offer to stop
-it); `1` started but unhealthy (see `<worktree>/.dev-server.log`). A non-zero
+an open port. Exit `0` up; `3` another process owns :3000 (say so; offer to stop it, or
+re-run with `--port <N>`); `1` started but unhealthy (see `<worktree>/.dev-server.log`). A non-zero
 exit does not fail the station: the worktree is the artifact.
 
 ## 4. Report, then stop
 
 ```
 Branch:   <branch>
-Base:     origin/main
+Base:     origin/<base>
 Worktree: <absolute path>
 Issue:    #<n> <title>
 Servers:  <dev verdict>

@@ -8,7 +8,7 @@ disable-model-invocation: true
 # Finish Work
 
 Station 6. Merges to `main` and removes the worktree, so it is user-invoked.
-REST only (`gh api`). Run it from the **main checkout, on `main`**.
+REST for PR and issue calls (`gh api`). Run it from the **main checkout, on `main`**.
 
 ## 1. Refuse if standing in the thing you would delete
 
@@ -24,7 +24,7 @@ one command to run from a session opened there: `/finish-work <branch>`, real
 values filled in. `worktree.mjs cleanup` refuses the same case on its own; this
 check fires earlier, before any CI wait or merge.
 
-Also refuse on `main` or a detached HEAD with no argument.
+Also stop when the main checkout is not on `main` (`git branch --show-current`), since step 6 pulls it, and refuse on `main` or a detached HEAD with no argument.
 
 ## 2. Resolve the PR and branch
 
@@ -32,6 +32,8 @@ Also refuse on `main` or a detached HEAD with no argument.
   `head`, means it is an issue number: find the branch with
   `git worktree list --porcelain` (`<type>/<n>-*`), then
   `gh api -X GET repos/{owner}/{repo}/pulls -f head="<owner>:<branch>" -f state=all`.
+  When the worktree is already gone (a re-run after partial teardown), list
+  `pulls?state=all` and pick the PRs whose `head.ref` starts `<type>/<n>-`.
 - A branch: the same head lookup. Exactly one PR or ask. Never probe an issue
   number as a PR via `number`: it resolves on issues too.
 - Read the state first. `merged`: skip to 6. `closed` unmerged: stop and ask.
@@ -46,18 +48,26 @@ All three must hold on the **head SHA about to merge**:
    `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/update-branch`, then wait for the
    new head's runs.
 2. Copilot has reviewed **this head**: a review by `copilot-pull-request-reviewer[bot]`
-   whose `commit_id` equals the head SHA (it takes a few minutes per push).
-3. No unresolved review thread (GraphQL `reviewThreads { isResolved }`, paginated).
+   whose `commit_id` equals the head SHA (a few minutes per push). Wait at most
+   15 minutes; if none appears, stop and ask the user, who decides whether to
+   merge without it.
+3. No unresolved review thread, listed exactly as `resolve-review-suggestions`
+   Phase 3 does (CCR route in cloud sessions, paginated GraphQL locally).
    Unresolved threads: stop and run `resolve-review-suggestions <pr>`; this station
    does not resolve them.
+4. The worktree holds nothing the PR lacks: `git -C "<worktree>" status --porcelain`
+   is empty and `git -C "<worktree>" rev-parse HEAD` equals the PR head SHA.
+   Check this now: removal in step 5 comes after the irreversible merge.
 
 A red check is a verdict: report which one and stop. Do not retry blindly.
 
 ## 4. Merge
 
 ```bash
-gh api -X PUT repos/{owner}/{repo}/pulls/<n>/merge -f merge_method=squash -f commit_title="<PR title>"
+gh api -X PUT repos/{owner}/{repo}/pulls/<n>/merge -f merge_method=squash -f commit_title="<PR title>" -f sha=<head SHA the gate cleared>
 ```
+
+`sha` makes GitHub refuse the merge if the head moved since the gate.
 
 Squash only (the ruleset forbids anything else); the commit title is the PR
 title. Never merge a PR the gate has not cleared.
@@ -83,7 +93,8 @@ git ls-remote --heads origin          # only main
 gh api repos/{owner}/{repo}/commits/<merge-sha>/status --jq .state   # Vercel: success
 ```
 
-Wait for the Vercel status on the merge commit before calling it deployed.
+Poll the Vercel status on the merge commit for at most 5 minutes before calling
+it deployed. If the repo posts no status, report "no deploy status" and stop waiting.
 
 ## 7. Report
 
