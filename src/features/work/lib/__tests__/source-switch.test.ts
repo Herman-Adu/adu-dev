@@ -29,8 +29,6 @@ describe("CONTENT_SOURCE switch", () => {
       throw new Error("fetch must not be called");
     });
     vi.stubGlobal("fetch", fetchSpy);
-    vi.stubEnv("STRAPI_URL", "");
-    vi.stubEnv("STRAPI_API_TOKEN", "");
     vi.stubEnv("STRAPI_URL", undefined as unknown as string);
     vi.stubEnv("STRAPI_API_TOKEN", undefined as unknown as string);
 
