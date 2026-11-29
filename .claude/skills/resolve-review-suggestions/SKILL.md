@@ -168,3 +168,9 @@ Pushed: <commit or "no changes">
 ```
 
 Never merge the PR, mark a draft ready, or dismiss reviews: do not call `PUT .../pulls/<n>/merge`, `gh pr merge` or any merge route. Merging is the user's act.
+
+## Next station
+
+End the report by running `/verify <worktree path>` on the pushed head (it is
+agent-callable), then state the result. A green verify plus a clean PR means
+the PR is ready for the user to merge; `/finish-work` stays user-invoked.

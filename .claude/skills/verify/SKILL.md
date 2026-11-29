@@ -2,7 +2,6 @@
 name: verify
 description: "Run the app-level verify and boot check in a worktree: typecheck, tests, house rules, skills drift, local build, then serve it and require 200 from every route. Station 5 of the work chain."
 argument-hint: "<absolute worktree path>"
-disable-model-invocation: true
 ---
 
 # Verify
