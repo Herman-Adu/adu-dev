@@ -168,3 +168,17 @@ Pushed: <commit or "no changes">
 ```
 
 Never merge the PR, mark a draft ready, or dismiss reviews: do not call `PUT .../pulls/<n>/merge`, `gh pr merge` or any merge route. Merging is the user's act.
+
+## Next station
+
+End the report by running `/verify <worktree path>` (it is agent-callable) on
+the **pushed** head. Verify only counts for what the PR contains:
+
+- If verify needs a fix, the fix goes back through Phase 5 (validate), Phase 6
+  (commit, push), then verify runs again. Never report readiness from
+  uncommitted changes.
+- Before reporting, confirm the verified worktree's `HEAD` equals the PR head
+  SHA and `git status --porcelain` is empty.
+
+A green verify on a matching head plus a clean PR means the PR is ready for the
+user to merge. `/finish-work` stays user-invoked.
