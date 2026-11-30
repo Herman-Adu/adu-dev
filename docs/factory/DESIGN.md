@@ -596,11 +596,18 @@ kill-and-resume.
    `config.surfaces`, and intake checks membership in it. The starter ships the
    union of both vocabularies (`contract, ui, strapi-schema, strapi-content,
    security, content, infra, docs`), so every label adu-dev has today passes
-   intake. What is **open** is a vocabulary choice, not a failure: this doc
-   names `contract`, `strapi-content` and `security`, which adu-dev has no
+   intake. The open question was a vocabulary choice, not a failure: this doc
+   names `contract`, `strapi-content` and `security`, which adu-dev had no
    labels for, and adu-dev's `content`, `infra` and `docs` are not routed
-   anywhere in this doc. Phase 2 should pick one list, create the missing
-   labels, and trim `config.surfaces` to match.
+   anywhere in this doc. **Decided 2026-11-30: keep the union, all eight.**
+   The three missing labels (`surface:contract`, `surface:strapi-content`,
+   `surface:security`) were created in adu-dev. Why: the design's Strapi
+   ticket shapes need `contract` and `strapi-content`, the security reviewer
+   needs `security`, and dropping adu-dev's three would orphan existing
+   labels. Cost: a bigger label set, and `content`, `infra` and `docs` have no
+   surface-specific reviewer: they get the two always-on reviewers, plus
+   `reviewer-security` when risk is `high` (routing by risk applies to every
+   surface), until routing says otherwise.
 5. **`gh pr ready` is GraphQL.** REST cannot take a PR out of draft. The
    escalate step ("PR marked ready") works locally but is **blocked in cloud
    sessions**. Fine while the runner is this machine; a cloud runner needs
@@ -612,12 +619,17 @@ kill-and-resume.
 7. **`Refs #n` versus `Closes #n`.** The sandbox PR used `Refs` so the spine's
    own closing of the issue was visible. Production PRs say `Closes #n`, so
    GitHub closes the issue on merge and `reconcile` finds it already closed.
-   **Proposed, for you to confirm:** keep `Closes` (one fewer thing to break)
-   and treat the spine's close as a backstop that must be idempotent.
-8. **The round budget does not reset after a human.** `needs-human -> build`
-   increments the round, so the next failure escalates at once. **Open:**
-   either reset the budget on human resume (needs a field, so a
-   `schemaVersion` bump) or accept it. Not decided here.
+   **Decided 2026-11-30: keep `Closes`.** One fewer thing to break: if the
+   spine misses a reconcile, merged tickets still close and the frontier still
+   moves. The spine's close stays as a backstop and must be idempotent.
+8. **The round budget did not reset after a human.** `needs-human -> build`
+   incremented the round, so the next failure escalated at once.
+   **Decided 2026-11-30: reset it.** A human comment is new information, so
+   the builder gets a fresh `maxRounds`. `round` stays monotonic (verdicts and
+   gate results are keyed by it); a new field `budgetStart` marks where the
+   current budget began, which makes `job.json` `schemaVersion: 2`. Built in
+   `adu-factory` issue #3 (PR #4). Old v1 job files do not parse: they are
+   local, gitignored and sandbox-only, so there is no migration.
 
 **Limits, stated plainly.**
 
@@ -632,7 +644,9 @@ kill-and-resume.
 **Is Phase 2 still next?** Yes. Its prerequisites, in order:
 
 1. Merge `adu-factory` PR #2 (the acceptance script), so it is on `main`.
-2. Choose the surface vocabulary (item 4) and decide items 7 and 8.
+2. ~~Choose the surface vocabulary and decide items 7 and 8.~~ Done
+   2026-11-30 (items 4, 7, 8 above). The budget reset ships with `adu-factory`
+   PR #4; install after it merges so adu-dev pins a spine with it.
 3. Install into adu-dev with `bin/install.ts`, pin the SHA, and write
    adu-dev's `checks.json` from the table in *Gate*.
 4. Only then write the first real agent prompt (intake).

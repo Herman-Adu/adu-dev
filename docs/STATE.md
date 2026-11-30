@@ -34,9 +34,11 @@ with the revisit-trigger walk and what it changes, is in
 `docs/factory/DESIGN.md` under *Phase 1 exit review*.
 
 **Next:** Phase 2 (adu-dev). Prerequisites, in order: merge `adu-factory`
-PR #2 (the acceptance script, merged 2026-11-30); choose the surface
-vocabulary and decide the two open items from the review (`Closes` vs `Refs`,
-the round budget after a human); install the spine into adu-dev with `factory/bin/install.ts`; then
+PR #4 (the round-budget reset; PR #2, the acceptance script, is merged). The
+three exit-review decisions are made (2026-11-30): surfaces are the union of
+eight (labels created), factory PRs say `Closes #n` with the spine's close as
+an idempotent backstop, and the round budget resets when a human resumes a
+job. Then install the spine into adu-dev with `factory/bin/install.ts`; then
 write the first real agent prompt (intake).
 
 ### Session-start check
