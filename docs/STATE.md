@@ -4,9 +4,9 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-11-30 (work chain hardened: stations run from root,
-finish-work survives an already-merged PR; lint is a CI gate (#44); factory
-Phase 1 done, Phase 2 next)
+Last updated: 2026-11-30 (factory spine installed in adu-dev (#58); home repo
+`adu-dev-home` created; `factory-sandbox` renamed `factory-fixture`; Phase 2
+job 2, the intake agent, is next)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -28,18 +28,38 @@ in CI) and the labels `ready-for-agent`, `factory`, `factory:needs-human`,
 `surface:{strapi-schema,ui,content,infra,docs}`.
 
 **Now:** Phase 1 of the factory is done (2026-11-30). `Herman-Adu/adu-factory`
-(the template) and `Herman-Adu/factory-sandbox` (the install target) exist,
-both public for now, and `npm run phase1:accept` passes 22/22. The exit review,
-with the revisit-trigger walk and what it changes, is in
-`docs/factory/DESIGN.md` under *Phase 1 exit review*.
+(the template) and `Herman-Adu/factory-fixture` (the install target, renamed
+from `factory-sandbox` 2026-11-30: in the Home Repo pattern a "sandbox" is the
+environment the factory runs in) exist, both public for now, and
+`npm run phase1:accept` passes 22/22. The exit review, with the revisit-trigger
+walk and what it changes, is in `docs/factory/DESIGN.md` under *Phase 1 exit
+review*.
 
-**Next:** Phase 2 (adu-dev). Prerequisites, in order: merge `adu-factory`
-PR #4 (the round-budget reset; PR #2, the acceptance script, is merged). The
-three exit-review decisions are made (2026-11-30): surfaces are the union of
-eight (labels created), factory PRs say `Closes #n` with the spine's close as
-an idempotent backstop, and the round budget resets when a human resumes a
-job. Then install the spine into adu-dev with `factory/bin/install.ts`; then
-write the first real agent prompt (intake).
+Phase 2 job 1 is done (#57, PR #58): the spine is installed and pinned in
+`factory.lock.json` (adu-factory `c50cf6a98da3`). `factory/` is excluded from
+`tsc` and ESLint like `cms/`; `npm run build:local` pins `CONTENT_SOURCE=local`
+for the gate (it has no env field and runs through a shell); adu-dev's own
+`conventions.yml` was kept over the template's. Copilot's review of the install
+found seven real gaps in the template, all fixed upstream (adu-factory #6, #8)
+and re-pinned. One is still open: **adu-factory#9** (`init` and `intake` overwrite
+an existing job). Fix it before the factory runs unattended.
+
+The home repo `Herman-Adu/adu-dev-home` (private) exists, applying Matt Pocock's
+Home Repo pattern: a `repos.json` registry, `AGENTS.md` pointers generated from
+it, a settings baseline and a report-only audit (`npm run audit` there). Every
+repo but adu-dev now has the same `main-protection` ruleset, which is also what
+triggers Copilot's review. adu-dev still has legacy branch protection plus an
+older ruleset, and the Notum testbed has legacy protection only: align them to
+the baseline, or give them a profile. Cross-repo context lives in the home repo:
+`../adu-dev-home/AGENTS.md`.
+
+**Next:** Phase 2 job 2, the intake agent, designed with the owner before it is
+written (read-only, no shell, issue text treated as quoted data, rates risk
+low|medium|high, may narrow scope or return NEEDS-INFO). Open question to settle
+first: where the prompt lives. Current thinking: `adu-factory`, installed into
+projects and pinned, protected by `.claude/**`, not the home repo. After that:
+adu-factory#9, aligning adu-dev's settings with the baseline, and moving
+`DESIGN.md` and the shared standards into the home repo in their own PR.
 
 ### Session-start check
 
