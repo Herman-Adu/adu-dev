@@ -10,9 +10,11 @@ import coreWebVitals from "eslint-config-next/core-web-vitals";
  */
 const config = [
   {
-    // `cms/` is the Strapi content model, not part of this app. It is
-    // type-checked and linted by the Strapi project it is copied into.
-    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "cms/**"],
+    // `cms/` is the Strapi content model and `factory/` is the installed
+    // factory spine (pinned in factory.lock.json). Neither is part of this app:
+    // the first is checked by the Strapi project it is copied into, the second
+    // by the template it comes from.
+    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "cms/**", "factory/**"],
   },
   ...coreWebVitals,
 ];

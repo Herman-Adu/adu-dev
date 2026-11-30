@@ -43,3 +43,6 @@ yarn-error.log*
 # worktree dev server state (scripts/worktree.mjs)
 .dev-server.json
 .dev-server.log
+
+# factory job state (factory/bin/job.ts)
+factory/jobs/
