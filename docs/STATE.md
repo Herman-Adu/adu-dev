@@ -4,9 +4,10 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-11-30 (factory spine installed in adu-dev (#58); home repo
-`adu-dev-home` created; `factory-sandbox` renamed `factory-fixture`; Phase 2
-job 2, the intake agent, is next)
+Last updated: 2026-11-30 (factory spine installed in adu-dev (#58) and re-pinned
+at the agents mechanism (#61); home repo `adu-dev-home` created;
+`factory-sandbox` renamed `factory-fixture`; Phase 2 job 2, the intake agent, is
+next and is to be designed with the owner before it is written)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -36,7 +37,7 @@ walk and what it changes, is in `docs/factory/DESIGN.md` under *Phase 1 exit
 review*.
 
 Phase 2 job 1 is done (#57, PR #58): the spine is installed and pinned in
-`factory.lock.json` (adu-factory `c50cf6a98da3`). `factory/` is excluded from
+`factory.lock.json` (now adu-factory `148084b`, re-pinned in #61). `factory/` is excluded from
 `tsc` and ESLint like `cms/`; `npm run build:local` pins `CONTENT_SOURCE=local`
 for the gate (it has no env field and runs through a shell); adu-dev's own
 `conventions.yml` was kept over the template's. Copilot's review of the install
@@ -53,18 +54,51 @@ older ruleset, and the Notum testbed has legacy protection only: align them to
 the baseline, or give them a profile. Cross-repo context lives in the home repo:
 `../adu-dev-home/AGENTS.md`.
 
+The agents mechanism is merged (adu-factory #12 / PR #13) and recorded in
+`DESIGN.md` under *Phase 2 decisions*: an agent is a pinned file,
+`factory/agents/<name>.agent.md`, installed with the spine and launched by the
+spine with `claude -p --agents`; no copy into `.claude/agents/`, no plugin. The
+loader (`node factory/bin/agent.ts check | json <name>`) refuses an agent with no
+`tools` line, and lets a read-only agent list only `Read`, `Grep` and `Glob`
+(adu-factory #14 / PR #15, after Copilot showed the first denylist missed
+`PowerShell`, `Monitor`, `Agent` and the `mcp__` tools). No real agent ships
+yet; `factory/agents/` holds only its README.
+
 **Next:** Phase 2 job 2, the intake agent, designed with the owner before it is
 written (read-only, no shell, issue text treated as quoted data, rates risk
-low|medium|high, may narrow scope or return NEEDS-INFO). Open question to settle
-first: where the prompt lives. Current thinking: `adu-factory`, installed into
-projects and pinned, protected by `.claude/**`, not the home repo. After that:
-adu-factory#9, aligning adu-dev's settings with the baseline, and moving
-`DESIGN.md` and the shared standards into the home repo in their own PR.
+low|medium|high, may narrow scope or return NEEDS-INFO). Where it lives is
+settled: `adu-factory/factory/agents/intake.agent.md`, re-installed here. Open
+questions, to settle with the owner in this order:
+
+1. **Input.** What the spine hands it (issue body and labels, the parent spec,
+   the surfaces in `factory/config.json`) and how the issue text is quoted as
+   data, never as instructions, including what it does with an instruction
+   embedded in an issue.
+2. **Output.** The verdict the orchestrator parses (`PROCEED`, `NEEDS-INFO`,
+   `REJECT`, plus `risk`, the confirmed `surface`, any narrowed scope, the
+   questions to post), and what the spine does with a malformed reply (fail
+   closed: record nothing).
+3. **The risk rubric.** What makes a change low, medium or high (the `security`
+   and `strapi-schema` surfaces especially) and when it may narrow scope.
+4. **Tests.** Fixture issues, prompt-injection ones included, run against the
+   real agent.
+5. **Launch.** How the spine runs it (`--disallowedTools` as a second layer) and
+   the two checks *Phase 2 decisions* lists as not yet verified.
+
+Then: fix **adu-factory#9** (`init` and `intake` overwrite an existing job)
+before any real agent runs unattended; fix **adu-factory#18** (the install
+overwrites an existing `conventions.yml`, so adu-dev restores its own with
+`git checkout .github/workflows/conventions.yml` after every install, and the
+copy is not all-or-nothing); run `claude setup-token` for unattended
+jobs (the CLI warned the current sign-in ends between 5 and 8 December 2026);
+align adu-dev's settings with the home repo's baseline and decide the Notum
+testbed's profile; and move `DESIGN.md` and the shared standards into the home
+repo in their own PR.
 
 ### Session-start check
 
 Before any work: walk every **Revisit if** trigger in `docs/factory/DESIGN.md`
-(*Phase 1 decisions*). Report only the ones that fired. Then ask: what was
+(*Phase 1 decisions* and *Phase 2 decisions*). Report only the ones that fired. Then ask: what was
 learned since last session that changes a decision? A changed decision is
 superseded in `DESIGN.md` (marked, dated, reasoned), never silently edited.
 

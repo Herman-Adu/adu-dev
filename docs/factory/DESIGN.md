@@ -145,7 +145,9 @@ standards burden on the reviewer, so it needs the capacity. Cheaper tiers are
 an experiment for later, measured per job.
 
 This is also the answer to "when do I switch models": **per agent, in
-config**, set by the `model:` field in each `.claude/agents/*.md`. You stop
+config**, set by the `model:` field in each `.claude/agents/*.md`
+(**superseded 2026-11-30**: agents are now pinned data and the model is
+`config.json` `models[role]`; see *Phase 2 decisions*). You stop
 switching by hand once Phase 1 runs.
 
 ### Builder
@@ -650,6 +652,60 @@ kill-and-resume.
 3. Install into adu-dev with `bin/install.ts`, pin the SHA, and write
    adu-dev's `checks.json` from the table in *Gate*.
 4. Only then write the first real agent prompt (intake).
+
+## Phase 2 decisions (settled 2026-11-30)
+
+Settled in a design session before the first real agent prompt. Each carries a
+**Revisit if** trigger.
+
+- **Agents are pinned data, launched by the spine.** An agent is
+  `factory/agents/<name>.agent.md` in `adu-factory` (frontmatter `description`,
+  `role`, `tools`, optional `readOnly`; the body is the prompt), installed with
+  the spine, hashed per file in `factory.lock.json`, and protected by
+  `factory/**`. The spine launches it with `claude -p --agents <json>`
+  (`node factory/bin/agent.ts json <name>`); nothing is copied into
+  `.claude/agents/`. **Supersedes** the *Router* line that sets the model with a
+  `model:` field in each agent file: there is no such line; the model is
+  `config.json` `models[role]` (a tier: `strong` is `opus`, optional `tiers`
+  overrides), resolved in one place, and an unknown tier is an error.
+  *Revisit if:* a human needs to call an agent by name in an interactive session
+  (then add an install step that copies into `.claude/agents/`), or the
+  orchestrator cannot call a `--agents` agent through the Agent tool.
+- **Alternatives rejected** (researched against the Claude Code docs,
+  2026-11-30). Copy into `.claude/agents/` on install: works, but a second set
+  of files to hash and keep in step. A plugin: a committed `enabledPlugins`
+  installs nothing, so every runner needs an install step; the repository trust
+  check is not bypassed by `-p` and no pre-approval flag is documented; cloud
+  sessions ignore marketplaces declared in project settings; and its state sits
+  in a per-machine cache, not the repo. User-level `~/.claude/agents`: this
+  machine only. *Revisit if:* the docs add a documented headless pre-approval
+  for plugin trust.
+- **Read-only comes from the allowlist, and the loader refuses the unsafe
+  shapes.** `tools` is required (an omitted line inherits every tool); a
+  `readOnly` agent may list **only** `Read`, `Grep` and `Glob` (scoped forms are
+  judged by tool name). It is an allowlist because a denylist of write tools
+  missed `PowerShell`, `Monitor`, `Agent` and every `mcp__` tool (Copilot's
+  review of the install found it); widening the set is a reviewed change to the
+  template. Unknown or duplicate keys are errors. The install refuses a symlink
+  anywhere in what it copies (a symlinked parent directory and the starter files
+  included, since either would bring in content the pinned SHA does not
+  describe), treats only a missing path as missing, and fails a missing required
+  source before anything is replaced. Probed on Claude Code 2.1.332: an agent whose `tools`
+  omit `Bash` lists only its own tools and reports no shell. **Not yet
+  verified:** that settings-level deny rules also apply inside a subagent (the
+  spine will pass `--disallowedTools` at launch as a second layer), and how the
+  orchestrator calls a `--agents` agent through the Agent tool. *Revisit if:*
+  either check fails.
+- **Cross-repo context lives in the home repo** `Herman-Adu/adu-dev-home`
+  (private; Matt Pocock's Home Repo pattern): a registry, `AGENTS.md` pointers
+  generated from it, a settings baseline and a report-only audit. It holds
+  navigation and tooling, not agent prompts, which are template-owned.
+  `factory-sandbox` was renamed `factory-fixture`: in the pattern a sandbox is
+  the environment the factory runs in.
+- **Still to design with the owner: the intake agent.** What the spine hands it
+  and how the issue text is quoted as data, the verdict format, the risk rubric
+  and when it may narrow scope, and its tests. The open questions are in
+  `docs/STATE.md`.
 
 ## Decisions (settled 2026-11-27)
 

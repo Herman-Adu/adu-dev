@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { assertRegularPath, installAgents } from "../src/agents.ts";
+
 const template = path.resolve(import.meta.dirname, "../..");
 const target = process.argv[2] ? path.resolve(process.argv[2]) : null;
 
@@ -31,6 +33,15 @@ const sha = git(template, "rev-parse", "HEAD");
 const refreshed = ["factory/src", "factory/bin", ".github/workflows/conventions.yml"];
 const keepIfPresent = ["factory/config.json", "factory/checks.json", "factory/worktree.json"];
 
+// Everything copied must be real files in the pinned commit: a symlink would be copied
+// as a link (or followed) and bring in content the SHA below does not describe. That
+// includes the starter files (checks.json supplies shell commands) and every parent
+// directory on the way down, not just the leaf.
+// The refreshed paths are required (a missing one must fail here, before anything is
+// replaced); the starters and the agents directory are optional.
+for (const rel of refreshed) assertRegularPath(template, rel, { required: true });
+for (const rel of [...keepIfPresent, "factory/agents"]) assertRegularPath(template, rel);
+
 for (const rel of refreshed) {
   const from = path.join(template, rel);
   const to = path.join(target, rel);
@@ -49,7 +60,12 @@ for (const rel of keepIfPresent) {
   console.log(`install: wrote ${rel} (starter, edit it for this project)`);
 }
 
-const lock = { schemaVersion: 1, template: "Herman-Adu/adu-factory", sha, installedAt: new Date().toISOString() };
+// Agents are template-owned data: replace the directory (so a deleted agent cannot
+// linger) and record a hash per file in the lock, so a local edit shows as drift.
+const agents = installAgents(path.join(template, "factory/agents"), path.join(target, "factory/agents"));
+console.log(`install: wrote factory/agents (${Object.keys(agents).length} file(s), hashed in the lock)`);
+
+const lock = { schemaVersion: 1, template: "Herman-Adu/adu-factory", sha, installedAt: new Date().toISOString(), agents };
 fs.writeFileSync(path.join(target, "factory.lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
 console.log(`install: pinned ${sha.slice(0, 12)} in factory.lock.json`);
 console.log("install: next, add `zod` to the target's dependencies, `factory/jobs/` to its .gitignore, and run its Node on the .nvmrc major.");
