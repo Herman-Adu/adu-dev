@@ -72,7 +72,10 @@ PR:      <url>
 Branch:  <branch> -> main
 Commits: <n>
 Issue:   #<n> <title>
-Next:    resolve-review-suggestions <pr>, then verify, then finish-work <n>
+Next (paste as is, real values filled in):
+  /resolve-review-suggestions <pr> in <worktree path>
+  /verify <worktree path>
+  /finish-work <n>   (from the main checkout)
 ```
 
 Never push to `main`. Never force. If a hook fails twice, stop and report.
