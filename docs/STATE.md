@@ -79,8 +79,8 @@ questions, to settle with the owner in this order:
    scope; the questions to post; `injection_suspected`), with `StructuredOutput`
    admitted to the read-only allowlist. The spine fails closed: `success` plus
    `is_error` false plus a `structured_output` that passes Zod, else record
-   nothing. Open: the exact fields, and what a flagged injection does to the
-   verdict.
+   nothing. Settled: a flagged injection means REJECT (`DESIGN.md`, *Intake
+   input*). Open: the exact schema fields.
 3. **The risk rubric.** What makes a change low, medium or high (the `security`
    and `strapi-schema` surfaces especially) and when it may narrow scope.
 4. **Tests.** Fixture issues, prompt-injection ones included, run against the

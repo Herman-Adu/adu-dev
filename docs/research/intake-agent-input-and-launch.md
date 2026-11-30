@@ -121,8 +121,13 @@ means. This is one run on one model: not evidence the approach is robust.
 
 ## Reproduce
 
-Build a project with `CLAUDE.md`, a `.claude/settings.json` hook and a
-`.mcp.json` server that each write a marker file, plus an `agents.json`:
+Every probe has its fixtures and expected result fields in
+`docs/research/probes/intake-launch/` (`setup.mjs` builds the project,
+`run-probe.mjs` runs one probe, the README has one row per probe). The
+fixtures and the runner were rebuilt from those files and re-run on
+2026-11-30 to confirm the hook and MCP markers, the missing `StructuredOutput`
+control and the schema result reproduce. The final launch, in short, uses this
+agent file:
 
 ```json
 { "intake": { "description": "Rates a ticket",
