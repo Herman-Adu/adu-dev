@@ -37,7 +37,7 @@ walk and what it changes, is in `docs/factory/DESIGN.md` under *Phase 1 exit
 review*.
 
 Phase 2 job 1 is done (#57, PR #58): the spine is installed and pinned in
-`factory.lock.json` (now adu-factory `2c74573`, re-pinned in #61). `factory/` is excluded from
+`factory.lock.json` (now adu-factory `77493c9`, re-pinned in #61). `factory/` is excluded from
 `tsc` and ESLint like `cms/`; `npm run build:local` pins `CONTENT_SOURCE=local`
 for the gate (it has no env field and runs through a shell); adu-dev's own
 `conventions.yml` was kept over the template's. Copilot's review of the install
@@ -59,7 +59,9 @@ The agents mechanism is merged (adu-factory #12 / PR #13) and recorded in
 `factory/agents/<name>.agent.md`, installed with the spine and launched by the
 spine with `claude -p --agents`; no copy into `.claude/agents/`, no plugin. The
 loader (`node factory/bin/agent.ts check | json <name>`) refuses an agent with no
-`tools` line and a read-only agent that lists a write tool. No real agent ships
+`tools` line, and lets a read-only agent list only `Read`, `Grep` and `Glob`
+(adu-factory #14 / PR #15, after Copilot showed the first denylist missed
+`PowerShell`, `Monitor`, `Agent` and the `mcp__` tools). No real agent ships
 yet; `factory/agents/` holds only its README.
 
 **Next:** Phase 2 job 2, the intake agent, designed with the owner before it is

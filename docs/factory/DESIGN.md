@@ -682,9 +682,12 @@ Settled in a design session before the first real agent prompt. Each carries a
   for plugin trust.
 - **Read-only comes from the allowlist, and the loader refuses the unsafe
   shapes.** `tools` is required (an omitted line inherits every tool); a
-  `readOnly` agent may list no `Bash`, `Write`, `Edit` or `NotebookEdit`
-  (scoped forms included); unknown or duplicate keys are errors; a symlink in
-  the template is refused. Probed on Claude Code 2.1.332: an agent whose `tools`
+  `readOnly` agent may list **only** `Read`, `Grep` and `Glob` (scoped forms are
+  judged by tool name). It is an allowlist because a denylist of write tools
+  missed `PowerShell`, `Monitor`, `Agent` and every `mcp__` tool (Copilot's
+  review of the install found it); widening the set is a reviewed change to the
+  template. Unknown or duplicate keys are errors; a symlink in the template is
+  refused. Probed on Claude Code 2.1.332: an agent whose `tools`
   omit `Bash` lists only its own tools and reports no shell. **Not yet
   verified:** that settings-level deny rules also apply inside a subagent (the
   spine will pass `--disallowedTools` at launch as a second layer), and how the
