@@ -36,7 +36,7 @@ Also stop when the main checkout is not on `main` (`git branch --show-current`),
   `pulls?state=all` and pick the PRs whose `head.ref` starts `<type>/<n>-`.
 - A branch: the same head lookup. Exactly one PR or ask. Never probe an issue
   number as a PR via `number`: it resolves on issues too.
-- Read the state first. `merged`: skip to 5, but first run the worktree check from step 3.4 (clean, and `HEAD` equals the PR's head SHA); a mismatch means later work lives there, so stop and ask. A worktree already gone is fine, `cleanup` removes the branch alone. A PR merged earlier in the chain still has a worktree and branch to tear down. `closed` unmerged: stop and ask.
+- Read the state first. `merged`: skip to 5, but first run the worktree check from step 3.4 (clean, and `HEAD` equals the PR's head SHA); a mismatch means later work lives there, so stop and ask. With the worktree gone, check the local branch tip (`git rev-parse <branch>`) against the PR head SHA the same way; an absent branch is fine. A PR merged earlier in the chain still has a worktree and branch to tear down. `closed` unmerged: stop and ask.
 
 ## 3. Gate
 
