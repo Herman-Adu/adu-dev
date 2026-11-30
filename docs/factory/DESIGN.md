@@ -675,7 +675,8 @@ Settled in a design session before the first real agent prompt. Each carries a
   2026-11-30). Copy into `.claude/agents/` on install: works, but a second set
   of files to hash and keep in step. A plugin: a committed `enabledPlugins`
   installs nothing, so every runner needs an install step; the repository trust
-  check is not bypassed by `-p` and no pre-approval flag is documented; cloud
+  check is not bypassed by `-p` and no pre-approval flag was found in the pages
+  read; cloud
   sessions ignore marketplaces declared in project settings; and its state sits
   in a per-machine cache, not the repo. User-level `~/.claude/agents`: this
   machine only. *Revisit if:* the docs add a documented headless pre-approval
