@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
+import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -195,6 +196,21 @@ ${dirty}`);
   deleteBranch(root, branch);
 }
 
+/** True when a merged PR from `<owner>:<remoteBranch>` has `tip` as its head: the same proof
+ *  finish-work asks for, applied to each branch the sweep would delete. Throws if unverifiable. */
+function mergedPrCheck(root) {
+  let owner;
+  return (remoteBranch, tip) => {
+    const gh = (args) => execFileSync("gh", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    owner ??= gh(["api", "repos/{owner}/{repo}", "--jq", ".owner.login"]);
+    const out = gh([
+      "api", "-X", "GET", "repos/{owner}/{repo}/pulls",
+      "-f", `head=${owner}:${remoteBranch}`, "-f", "state=closed", "-f", "per_page=100",
+    ]);
+    return JSON.parse(out).some((pr) => pr.merged_at && pr.head?.sha === tip);
+  };
+}
+
 function deleteBranch(root, branch) {
   try {
     git(["branch", "-d", branch], root);
@@ -202,11 +218,13 @@ function deleteBranch(root, branch) {
   } catch (e) {
     console.error(`worktree: kept local branch ${branch} (${String(e.stderr ?? e.message).trim()})`);
   }
-  try {
-    git(["fetch", "--prune", "origin"], root);
-  } catch {
-    /* offline is fine */
-  }
+  // Not a blanket `fetch --prune`: that strips the tracking ref of every branch the remote
+  // deleted, and a squash-merged branch needs its ref for `-d` to accept it. Sweep first.
+  const inUse = new Set(listTrees(root).map((t) => t.branch).filter(Boolean));
+  const swept = sweepStale({ git: (args) => git(args, root), remote: "origin", inUse, isMerged: mergedPrCheck(root) });
+  for (const b of swept.deleted) console.error(`worktree: deleted merged local branch ${b}`);
+  for (const k of swept.kept) console.error(`worktree: kept ${k.branch}, its remote is gone (${k.reason})`);
+  fetchWithoutPruning({ git: (args) => git(args, root), remote: "origin" });
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
