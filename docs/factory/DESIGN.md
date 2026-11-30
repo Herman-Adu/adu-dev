@@ -72,8 +72,9 @@ sub-issue and blocked-by REST endpoints are to be verified before Phase 1
 
 ### Stages and legal moves
 
-Owned by `factory/bin/job` (Node, zero dependencies **(ours)**: Windows is the
-primary machine, and every project already has Node).
+Owned by `factory/bin/job` (Node, one dependency, Zod **(ours)**: Windows is
+the primary machine, and every project already has Node; see *Phase 1
+decisions*).
 
 ```
 queued → intake → build → gate → review → approve → merging → merged
@@ -174,7 +175,7 @@ fails any branch touching `protected_paths` (Zazen V2).
 
 | Project | Checks |
 |---|---|
-| adu-dev | `npm run typecheck`, `npm run lint`, `npm run house-rules`, `CONTENT_SOURCE=local npm run build`, tests once a runner exists (Q3) |
+| adu-dev | `npm run typecheck`, `npm run lint`, `npm test` (Vitest, Q3), `npm run house-rules`, `CONTENT_SOURCE=local npm run build` |
 | Notum | `pnpm verify` |
 | Strapi surface | + schema drift gate (below) |
 
@@ -341,7 +342,7 @@ The point of the harness is that the same mistake never happens twice.
                reviewer-ui, reviewer-security, reviewer-schema, approver
   skills/factory/SKILL.md      the orchestrator: /factory run [n]
 factory/
-  bin/job  bin/gate  bin/route  bin/worktree     Node, no deps
+  bin/job  bin/gate  bin/route  bin/worktree     Node, Zod only
   config.json      concurrency, max_rounds, routing, models, exclusive_surfaces,
                    protected_paths, queue_label (ready-for-agent), auto_merge
   checks.json      per-project gate commands
@@ -395,7 +396,7 @@ stale permission allows pruned.
 - `timeout-minutes` on every job; `cancel-in-progress` only for PRs, never on
   `main`.
 - CI runs the **same command list as the factory gate** (`checks.json`), so a
-  green gate predicts a green PR. adu-dev's CI today omits `npm run lint`.
+  green gate predicts a green PR. adu-dev's CI runs lint (#44) and tests (#33).
 - No LLM inside CI. The factory runs locally on your plan; CI is the
   deterministic referee. That is the token saving: agents never read CI logs
   unless a check fails, and then only the failing step's tail.
@@ -416,9 +417,9 @@ The template carries these into every project, so no project re-decides them.
    by a git hook and re-checked in CI (Notum's pattern: lefthook locally, CI
    the authority). Factory branches follow it too (`feat/123-…`, not
    `factory/<id>`); a `factory` label marks factory PRs.
-3. **`.gitattributes` (LF) and `.nvmrc` (Node 24)**, and CI reads `.nvmrc`.
-   Today adu-dev has neither, `core.autocrlf` is `true`, and CI runs Node 20
-   while this machine runs 24.
+3. **`.gitattributes` (LF) and `.nvmrc` (the current Node major, 26 today)**,
+   and CI reads `.nvmrc`. adu-dev has both; the factory template pins the
+   same major as adu-dev's `.nvmrc`.
 4. **Agent safety**: Matt's `git-guardrails-claude-code` hook (blocks
    force-push, `reset --hard` and similar); every factory agent declares a
    `tools:` allowlist (intake: no shell; reviewers: read + gate); the
@@ -462,11 +463,87 @@ The template carries these into every project, so no project re-decides them.
 | Phase | Done when |
 |---|---|
 | 0. Prefactoring | Vitest in adu-dev (Q3); `ready-for-agent`, `factory:needs-human` and `surface:*` labels created; overlapping skills and plugins retired (see *Harness hygiene*). |
-| 1. Spine on a sandbox repo | A throwaway repo with three seeded tickets (one blocked by another) runs end to end: frontier correct, gate fails a broken build, illegal moves refused, kill-and-resume works. Auto-merge off. |
-| 2. adu-dev | Two real tickets from a `/to-tickets` run land as reviewed PRs you merge. |
-| 3. Notum | One contract → schema → content → adapter chain lands on the dev Strapi, drift gate proven by a deliberately destructive ticket it blocks. |
-| 4. Open the throttle | Auto-merge for `low` risk, concurrency 3, cheaper reviewer tier as a measured experiment. |
+| 1. Spine on a sandbox repo | A throwaway repo with three seeded tickets (one blocked by another) runs end to end: frontier correct, gate fails a broken build, illegal moves refused, kill-and-resume works. Auto-merge off. Spine only: stub agents write canned verdicts. **Exit review.** |
+| 2. adu-dev | Real agent prompts. Two real tickets from a `/to-tickets` run land as reviewed PRs you merge. `factory/dashboard.html` is built here, once real jobs exist. **Exit review.** |
+| 3. Notum | One contract → schema → content → adapter chain lands on the dev Strapi, drift gate proven by a deliberately destructive ticket it blocks. Second consumer: tags replace SHA pins. **Exit review.** |
+| 4. Open the throttle | Auto-merge for `low` risk, concurrency 3, cheaper reviewer tier as a measured experiment. **Exit review.** |
 | Later | Cloud runner, ticket sources (error tracker, feedback), dashboard for the agency admin. |
+
+**Phase exit review**, part of every phase's "Done when": what did we learn,
+which decisions change, is the next phase still the right one. Write the
+answers into this file before starting the next phase.
+
+**Superseding a decision.** A changed decision is never edited in place. Mark
+the old one **Superseded YYYY-MM-DD**, say why, and add the new one beside it.
+
+## Goal and drift signals
+
+The goal: more merged PRs for less of your hands-on time, without more
+mistakes reaching `main`. Three signals say whether the factory is getting
+there:
+
+1. **Hands-on time per merged PR**: minutes a human spends on a job.
+2. **Escapes**: defects found after merge that the gate or review should have
+   caught.
+3. **Rework rate**: share of jobs needing more than one build round, or a
+   human edit before merge.
+
+`job.json` records the timings and counts these need from Phase 1 on.
+`factory/dashboard.html` reads them and is built in Phase 2, once real jobs
+exist; Phase 1 jobs are canned and would only teach the dashboard fiction.
+
+## Phase 1 decisions (settled 2026-11-30)
+
+Recorded from a grilling session before any factory code exists. Each carries
+a **Revisit if** trigger; `docs/STATE.md` has a session-start check that walks
+them.
+
+- **Spine only, stub agents.** Stubs write canned verdicts; real agent
+  prompts start in Phase 2. *Revisit if:* a spine bug can only be found with
+  a real agent's output.
+- **Two repos from day one:** `adu-factory` (the template) and
+  `factory-sandbox` (the install target) with three seeded tickets: A, B
+  blocked by A, C fails on purpose. Creating them also tests the REST
+  sub-issue and blocked-by writes, which closes the Q1 "writes untested"
+  item. *Revisit if:* maintaining two repos costs more than the isolation
+  buys.
+- **Zod is the single dependency;** "zero dependencies" is amended. It backs
+  the versioned `job.json` and `checks.json` schemas. *Revisit if:* a second
+  dependency is proposed, or Zod's install weight blocks a consumer.
+- **TypeScript run directly by Node type stripping,** with `tsc --noEmit` as
+  one of the factory's own checks. The template pins the same Node major as
+  adu-dev's `.nvmrc`. *Revisit if:* Node's type stripping drops a syntax we
+  use, or a consumer cannot run that major.
+- **Kill-and-resume is tested** with a `FACTORY_CRASH_AFTER=<stage>` hook and
+  a scripted `phase1:accept`. *Revisit if:* a real crash resumes differently
+  from the hook's.
+- **`bin/worktree` is a port of `scripts/worktree.mjs`** plus `worktree.json`
+  support. *Revisit if:* the two drift, or the port needs more than
+  `worktree.json` to work.
+- **Full stage machine from the start, `schemaVersion: 1`.** Acceptance tries
+  at least three illegal moves: review without a passing gate, merge without
+  APPROVE, `queued` straight to `build`. *Revisit if:* a legal move turns up
+  that the machine refuses.
+- **A blocker counts as merged** when a merged PR's head branch matches
+  `<type>/<n>-<slug>`. A merged PR with no matching branch is reported, not
+  guessed. The template ships the branch-convention CI check. *Revisit if:*
+  squash or rename flows produce merged PRs the rule cannot match.
+- **`protected_paths` are `factory/**`, `.github/**`, `.claude/**`.** The
+  sandbox seeds a branch editing `checks.json` to prove the gate fires.
+  *Revisit if:* a legitimate job must edit one of them.
+- **The stub approver always escalates** (auto-merge off). Acceptance merges
+  A's PR by hand and asserts B unblocks and A is closed by the spine.
+  *Revisit if:* Phase 4 turns auto-merge on.
+- **`factory.lock.json` pins the template commit SHA.** Install never
+  overwrites `checks.json`, `worktree.json` or `config.json`. Tags arrive with
+  the second consumer (Notum, Phase 3). *Revisit if:* a consumer needs a
+  release rather than a SHA before Phase 3.
+- **Stable fields only.** `job.json`: `schemaVersion`, `issue`, `stage`,
+  `round`, `surface`, `risk`, `history[{stage,at,by}]`, `gate`, `verdicts`,
+  `pr`, timings. `checks.json`: `schemaVersion`, list of
+  `{name, command, timeoutSeconds}`. Anything else is added under a
+  `schemaVersion` bump. *Revisit if:* a drift signal cannot be computed from
+  these fields.
 
 ## Decisions (settled 2026-11-27)
 
@@ -479,8 +556,8 @@ The template carries these into every project, so no project re-decides them.
   Local `gh` is 2.83.2, which lacks the `gh issue create --parent` /
   `--blocked-by` flags Matt's template uses (2.94+), and those go through
   GraphQL anyway. So writes use REST, documented in
-  `docs/agents/issue-tracker.md`. **Writes are untested**: first thing on the
-  Phase 1 sandbox.
+  `docs/agents/issue-tracker.md`. **Writes are untested** until the Phase 1
+  sandbox creates its tickets (see *Phase 1 decisions*, two repos).
 - **Q2. Queue label: `ready-for-agent`.** One vocabulary with Matt's triage
   roles. Labels need triage or write access, so it stays the trust boundary.
   The factory's own exit state keeps `factory:needs-human`.
