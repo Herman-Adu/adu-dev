@@ -5,8 +5,8 @@ was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
 Last updated: 2026-11-30 (work chain hardened: stations run from root,
-finish-work survives an already-merged PR; current focus #16 then factory
-Phase 1)
+finish-work survives an already-merged PR; lint is a CI gate (#44); current
+focus factory Phase 1)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -27,8 +27,16 @@ Phase 0 done 2026-11-28 (#33): Vitest at the contract seam (`npm test`,
 in CI) and the labels `ready-for-agent`, `factory`, `factory:needs-human`,
 `surface:{strapi-schema,ui,content,infra,docs}`.
 
-**Now:** #16 (fix the forge-scene lint errors, then lint joins CI), then
-Phase 1 of the factory (spine on a sandbox repo).
+**Now:** Phase 1 of the factory (spine on a sandbox repo). Its decisions are
+recorded in `docs/factory/DESIGN.md` under *Phase 1 decisions*. Next step:
+create the `adu-factory` and `factory-sandbox` repos.
+
+### Session-start check
+
+Before any work: walk every **Revisit if** trigger in `docs/factory/DESIGN.md`
+(*Phase 1 decisions*). Report only the ones that fired. Then ask: what was
+learned since last session that changes a decision? A changed decision is
+superseded in `DESIGN.md` (marked, dated, reasoned), never silently edited.
 
 ## Where this is
 
@@ -283,10 +291,9 @@ sessions and returns 403.
   one row. The **wordmark** is now in the repo at
   `public/brand/adu-dev-wordmark.png`, pulled from the canvas (988x333,
   light-on-transparent). The dark-on-light variant is still canvas-only.
-- **`npm run lint` is not a CI gate yet.** `eslint.config.mjs` now exists
-  (there was no config at all, so lint never ran), but `forge-scene.tsx`
-  carries 9 pre-existing `react-hooks/refs` errors from scene 02. Fix those,
-  then add `npm run lint` to the workflow — it is a one-line change.
+- **Resolved 2026-11-30 (#44):** the 9 `react-hooks/refs` errors in
+  `forge-scene.tsx` are fixed and `npm run lint` is a CI gate, also part of
+  `npm run verify`.
 - **Open review findings on PR #1**, neither blocking: the 180ms UI duration
   is hard-coded in two files while its ease is a token; and the skip link
   targets `#main`, but `id="main"` lives per-page, so every future page has
