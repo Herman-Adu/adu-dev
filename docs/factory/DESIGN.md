@@ -72,7 +72,7 @@ sub-issue and blocked-by REST endpoints are to be verified before Phase 1
 
 ### Stages and legal moves
 
-Owned by `factory/bin/job` (Node, one dependency, Zod **(ours)**: Windows is
+Owned by `factory/bin/job` (Node, one runtime dependency, Zod **(ours)**: Windows is
 the primary machine, and every project already has Node; see *Phase 1
 decisions*).
 
@@ -342,7 +342,7 @@ The point of the harness is that the same mistake never happens twice.
                reviewer-ui, reviewer-security, reviewer-schema, approver
   skills/factory/SKILL.md      the orchestrator: /factory run [n]
 factory/
-  bin/job  bin/gate  bin/route  bin/worktree     Node, Zod only
+  bin/job  bin/gate  bin/route  bin/worktree     Node, Zod only (runtime)
   config.json      concurrency, max_rounds, routing, models, exclusive_surfaces,
                    protected_paths, queue_label (ready-for-agent), auto_merge
   checks.json      per-project gate commands
@@ -507,7 +507,7 @@ them.
   sub-issue and blocked-by writes, which closes the Q1 "writes untested"
   item. *Revisit if:* maintaining two repos costs more than the isolation
   buys.
-- **Zod is the single dependency;** "zero dependencies" is amended. It backs
+- **Zod is the single runtime dependency;** TypeScript is a devDependency. "zero dependencies" is amended. It backs
   the versioned `job.json` and `checks.json` schemas. *Revisit if:* a second
   dependency is proposed, or Zod's install weight blocks a consumer.
 - **TypeScript run directly by Node type stripping,** with `tsc --noEmit` as
