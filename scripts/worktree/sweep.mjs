@@ -22,9 +22,10 @@ const errText = (e) => String(e.stderr ?? e.message ?? e).trim().split("\n")[0];
 /**
  * @param git    (args: string[]) => string, throws on failure, run in the main checkout
  * @param inUse  branch names checked out in any worktree: left alone
+ * @param isMerged (remoteBranch, localTipSha) => boolean: a merged PR with that head exists
  * @returns { offline, deleted: string[], kept: {branch, reason}[], pruned: string[] }
  */
-export function sweepStale({ git, remote, inUse }) {
+export function sweepStale({ git, remote, inUse, isMerged }) {
   const result = { offline: false, deleted: [], kept: [], pruned: [] };
   let stale;
   try {
@@ -49,6 +50,19 @@ export function sweepStale({ git, remote, inUse }) {
     for (const { name } of locals.filter((l) => l.name === branch || l.upstream === ref)) {
       if (inUse.has(name)) {
         result.kept.push({ branch: name, reason: "checked out in a worktree" });
+        blocked = true;
+        continue;
+      }
+      // `-d` alone is not proof: a branch closed unmerged, with its tip equal to its upstream,
+      // passes it. Only a merged PR whose head is this tip clears a branch nobody asked about.
+      let merged = false;
+      try {
+        merged = isMerged(branch, git(["rev-parse", `refs/heads/${name}`]));
+      } catch {
+        /* cannot verify: keep */
+      }
+      if (!merged) {
+        result.kept.push({ branch: name, reason: "no merged PR with this tip found" });
         blocked = true;
         continue;
       }

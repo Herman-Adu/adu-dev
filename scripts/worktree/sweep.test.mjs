@@ -93,7 +93,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     pushedBranch("fix/1-a", { squash: true });
     pushedBranch("fix/2-b", { squash: true });
     run(work, "fetch", "origin"); // a plain fetch, as before: refs still present
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(), isMerged: () => true });
     expect(r.deleted.sort()).toEqual(["fix/1-a", "fix/2-b"]);
     expect(r.kept).toEqual([]);
     expect(locals()).toEqual(["main"]);
@@ -106,7 +106,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     run(work, "checkout", "-q", "fix/3-c");
     commit(work, "extra.txt", "unpushed", "feat: unpushed work");
     run(work, "checkout", "-q", "main");
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(), isMerged: () => true });
     expect(r.deleted).toEqual([]);
     expect(r.kept.map((k) => k.branch)).toEqual(["fix/3-c"]);
     expect(locals()).toContain("fix/3-c");
@@ -116,7 +116,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
   it("leaves a branch that a worktree has checked out", () => {
     const work = path.join(dir, "work");
     pushedBranch("fix/4-d", { squash: true });
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(["fix/4-d"]) });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(["fix/4-d"]), isMerged: () => true });
     expect(r.deleted).toEqual([]);
     expect(r.kept.map((k) => k.branch)).toEqual(["fix/4-d"]);
     expect(locals()).toContain("fix/4-d");
@@ -126,7 +126,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     const work = path.join(dir, "work");
     pushedBranch("fix/5-e", { squash: true });
     run(work, "branch", "-d", "fix/5-e");
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(), isMerged: () => true });
     expect(r.deleted).toEqual([]);
     expect(remoteRefs()).not.toContain("origin/fix/5-e");
   });
@@ -135,7 +135,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     const work = path.join(dir, "work");
     pushedBranch("fix/6-f", { squash: true });
     run(work, "remote", "set-url", "origin", path.join(dir, "missing.git"));
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(), isMerged: () => true });
     expect(r.offline).toBe(true);
     expect(locals()).toContain("fix/6-f");
   });
@@ -147,7 +147,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     run(work, "checkout", "-q", "fix/7-g");
     commit(work, "extra.txt", "unpushed", "feat: unpushed work");
     run(work, "checkout", "-q", "main");
-    sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(), isMerged: () => true });
     fetchWithoutPruning({ git: gitIn(work), remote: "origin" });
     expect(remoteRefs()).toContain("origin/fix/7-g");
     // and the config really would have pruned it: a bare fetch drops the ref
@@ -159,7 +159,7 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     const work = path.join(dir, "work");
     pushedBranch("fix/8-h", { squash: true });
     run(work, "branch", "-m", "fix/8-h", "saved"); // upstream stays origin/fix/8-h
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(), isMerged: () => true });
     expect(r.deleted).toEqual(["saved"]);
     expect(locals()).toEqual(["main"]);
     expect(remoteRefs()).not.toContain("origin/fix/8-h");
@@ -169,10 +169,37 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     const work = path.join(dir, "work");
     pushedBranch("fix/9-i", { squash: true });
     run(work, "branch", "-m", "fix/9-i", "saved");
-    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(["saved"]) });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(["saved"]), isMerged: () => true });
     expect(r.deleted).toEqual([]);
     expect(r.kept.map((k) => k.branch)).toEqual(["saved"]);
     expect(locals()).toContain("saved");
     expect(remoteRefs()).toContain("origin/fix/9-i");
+  });
+
+  it("keeps a branch whose remote was deleted without a merge, and its ref", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/10-j", { squash: false }); // closed unmerged: tip still equals its upstream
+    const seen = [];
+    const r = sweepStale({
+      git: gitIn(work), remote: "origin", inUse: new Set(),
+      isMerged: (remoteBranch, tip) => { seen.push([remoteBranch, tip]); return false; },
+    });
+    expect(r.deleted).toEqual([]);
+    expect(r.kept.map((k) => k.branch)).toEqual(["fix/10-j"]);
+    expect(locals()).toContain("fix/10-j");
+    expect(remoteRefs()).toContain("origin/fix/10-j");
+    expect(seen).toEqual([["fix/10-j", run(work, "rev-parse", "fix/10-j")]]);
+  });
+
+  it("keeps a branch when the merge check itself fails", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/11-k", { squash: true });
+    const r = sweepStale({
+      git: gitIn(work), remote: "origin", inUse: new Set(),
+      isMerged: () => { throw new Error("gh unavailable"); },
+    });
+    expect(r.deleted).toEqual([]);
+    expect(locals()).toContain("fix/11-k");
+    expect(remoteRefs()).toContain("origin/fix/11-k");
   });
 });
