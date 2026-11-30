@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "checks": [
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "test",
+      "command": "npm test",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "house-rules",
+      "command": "npm run house-rules",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "build",
+      "command": "npm run build:local",
+      "timeoutSeconds": 600
+    }
+  ]
+}
