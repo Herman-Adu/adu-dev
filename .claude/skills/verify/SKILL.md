@@ -33,7 +33,7 @@ port as its first argument.
 
 ```
 verify: pass | fail
-failed step: <typecheck | test | house-rules | skills:check | build | boot-check>
+failed step: <typecheck | lint | test | house-rules | skills:check | build | boot-check>
 output: <the failing lines, quoted>
 ```
 
@@ -41,4 +41,4 @@ Report the failing step and quote its output. Never claim a pass on a partial
 run, and never skip a step to get green. Fix and re-run; if the fix is outside
 the ticket, say so instead of widening the diff.
 
-`npm run lint` is not in the chain yet: it joins when #16 clears `forge-scene.tsx`.
+`npm run lint` is part of the chain (it runs right after typecheck), so a lint error fails verify like any other step.
