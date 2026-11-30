@@ -1,6 +1,9 @@
 {
   "schemaVersion": 1,
   "template": "Herman-Adu/adu-factory",
-  "sha": "c50cf6a98da375d76ac7360a8428399459a40074",
-  "installedAt": "2026-11-30T18:11:15.781Z"
+  "sha": "2c74573437ea2a8b1aaacbc1bfee447ab6ddeaf3",
+  "installedAt": "2026-11-30T19:24:33.604Z",
+  "agents": {
+    "README.md": "3901a1802ecc1f17e5b3310fe92d79f0ba48a03713da787cf910dca4a64b85a8"
+  }
 }
