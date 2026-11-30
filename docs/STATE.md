@@ -37,7 +37,7 @@ walk and what it changes, is in `docs/factory/DESIGN.md` under *Phase 1 exit
 review*.
 
 Phase 2 job 1 is done (#57, PR #58): the spine is installed and pinned in
-`factory.lock.json` (now adu-factory `77493c9`, re-pinned in #61). `factory/` is excluded from
+`factory.lock.json` (now adu-factory `148084b`, re-pinned in #61). `factory/` is excluded from
 `tsc` and ESLint like `cms/`; `npm run build:local` pins `CONTENT_SOURCE=local`
 for the gate (it has no env field and runs through a shell); adu-dev's own
 `conventions.yml` was kept over the template's. Copilot's review of the install
@@ -86,7 +86,10 @@ questions, to settle with the owner in this order:
    the two checks *Phase 2 decisions* lists as not yet verified.
 
 Then: fix **adu-factory#9** (`init` and `intake` overwrite an existing job)
-before any real agent runs unattended; run `claude setup-token` for unattended
+before any real agent runs unattended; fix **adu-factory#18** (the install
+overwrites an existing `conventions.yml`, so adu-dev restores its own with
+`git checkout .github/workflows/conventions.yml` after every install, and the
+copy is not all-or-nothing); run `claude setup-token` for unattended
 jobs (the CLI warned the current sign-in ends between 5 and 8 December 2026);
 align adu-dev's settings with the home repo's baseline and decide the Notum
 testbed's profile; and move `DESIGN.md` and the shared standards into the home

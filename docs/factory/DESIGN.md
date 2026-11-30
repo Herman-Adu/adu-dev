@@ -686,8 +686,11 @@ Settled in a design session before the first real agent prompt. Each carries a
   judged by tool name). It is an allowlist because a denylist of write tools
   missed `PowerShell`, `Monitor`, `Agent` and every `mcp__` tool (Copilot's
   review of the install found it); widening the set is a reviewed change to the
-  template. Unknown or duplicate keys are errors; a symlink in the template is
-  refused. Probed on Claude Code 2.1.332: an agent whose `tools`
+  template. Unknown or duplicate keys are errors. The install refuses a symlink
+  anywhere in what it copies (a symlinked parent directory and the starter files
+  included, since either would bring in content the pinned SHA does not
+  describe), treats only a missing path as missing, and fails a missing required
+  source before anything is replaced. Probed on Claude Code 2.1.332: an agent whose `tools`
   omit `Bash` lists only its own tools and reports no shell. **Not yet
   verified:** that settings-level deny rules also apply inside a subagent (the
   spine will pass `--disallowedTools` at launch as a second layer), and how the
