@@ -36,7 +36,7 @@ Also stop when the main checkout is not on `main` (`git branch --show-current`),
   `pulls?state=all` and pick the PRs whose `head.ref` starts `<type>/<n>-`.
 - A branch: the same head lookup. Exactly one PR or ask. Never probe an issue
   number as a PR via `number`: it resolves on issues too.
-- Read the state first. `merged`: skip to 6. `closed` unmerged: stop and ask.
+- Read the state first. `merged`: skip to 5 (a PR merged earlier in the chain still has a worktree and branch to tear down; `cleanup` copes with either already gone). `closed` unmerged: stop and ask.
 
 ## 3. Gate
 
