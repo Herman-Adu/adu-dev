@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
+import { sweepStale } from "./worktree/sweep.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -202,8 +203,14 @@ function deleteBranch(root, branch) {
   } catch (e) {
     console.error(`worktree: kept local branch ${branch} (${String(e.stderr ?? e.message).trim()})`);
   }
+  // Not a blanket `fetch --prune`: that strips the tracking ref of every branch the remote
+  // deleted, and a squash-merged branch needs its ref for `-d` to accept it. Sweep first.
+  const inUse = new Set(listTrees(root).map((t) => t.branch).filter(Boolean));
+  const swept = sweepStale({ git: (args) => git(args, root), remote: "origin", inUse });
+  for (const b of swept.deleted) console.error(`worktree: deleted merged local branch ${b}`);
+  for (const k of swept.kept) console.error(`worktree: kept ${k.branch}, its remote is gone (${k.reason})`);
   try {
-    git(["fetch", "--prune", "origin"], root);
+    git(["fetch", "origin"], root);
   } catch {
     /* offline is fine */
   }

@@ -1,0 +1,62 @@
+// Delete merged local branches *before* their remote-tracking refs are pruned.
+//
+// These repos squash-merge, so a branch tip is never an ancestor of main. `git branch -d` accepts
+// such a branch only while its upstream ref still exists and matches. A blanket `fetch --prune`
+// removes that ref for every branch the remote has deleted, which strands the others: `-d` then
+// refuses and only `-D` (blocked on purpose) would delete them. So: `-d` first, prune second, and
+// prune only the refs whose local branch is gone.
+
+/** `git remote prune --dry-run <remote>` -> branch names, e.g. ["docs/10-x"]. */
+export function parsePruneDryRun(text, remote) {
+  const prefix = `${remote}/`;
+  const names = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*\* \[would prune\] (.+?)\s*$/);
+    if (m && m[1].startsWith(prefix)) names.push(m[1].slice(prefix.length));
+  }
+  return names;
+}
+
+const errText = (e) => String(e.stderr ?? e.message ?? e).trim().split("\n")[0];
+
+/**
+ * @param git    (args: string[]) => string, throws on failure, run in the main checkout
+ * @param inUse  branch names checked out in any worktree: left alone
+ * @returns { offline, deleted: string[], kept: {branch, reason}[], pruned: string[] }
+ */
+export function sweepStale({ git, remote, inUse }) {
+  const result = { offline: false, deleted: [], kept: [], pruned: [] };
+  let stale;
+  try {
+    stale = parsePruneDryRun(git(["remote", "prune", "--dry-run", remote]), remote);
+  } catch {
+    // Offline or unreachable: do nothing, so no tracking ref is lost.
+    result.offline = true;
+    return result;
+  }
+  for (const branch of stale) {
+    let hasLocal = true;
+    try {
+      git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
+    } catch {
+      hasLocal = false;
+    }
+    if (hasLocal) {
+      if (inUse.has(branch)) {
+        result.kept.push({ branch, reason: "checked out in a worktree" });
+        continue;
+      }
+      try {
+        git(["branch", "-d", branch]);
+        result.deleted.push(branch);
+      } catch (e) {
+        // Keep the tracking ref too: it is what lets a later run delete this branch.
+        result.kept.push({ branch, reason: errText(e) });
+        continue;
+      }
+    }
+    git(["update-ref", "-d", `refs/remotes/${remote}/${branch}`]);
+    result.pruned.push(branch);
+  }
+  return result;
+}

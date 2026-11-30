@@ -1,0 +1,142 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { parsePruneDryRun, sweepStale } from "./sweep.mjs";
+
+describe("parsePruneDryRun", () => {
+  it("reads branch names, slashes included, and ignores the other lines", () => {
+    const out = [
+      "Pruning origin",
+      "URL: https://github.com/o/r.git",
+      " * [would prune] origin/docs/10-fixture-rename",
+      " * [would prune] origin/fix/3-a",
+    ].join("\n");
+    expect(parsePruneDryRun(out, "origin")).toEqual(["docs/10-fixture-rename", "fix/3-a"]);
+  });
+  it("returns nothing when nothing would be pruned", () => {
+    expect(parsePruneDryRun("", "origin")).toEqual([]);
+  });
+  it("ignores another remote's refs", () => {
+    expect(parsePruneDryRun(" * [would prune] upstream/x", "origin")).toEqual([]);
+  });
+});
+
+// Real repos, no mocks: the bug is git's own behaviour (squash merge + pruned tracking ref).
+let dir;
+const run = (cwd, ...args) =>
+  execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const gitIn = (cwd) => (args) => run(cwd, ...args);
+
+function commit(cwd, file, text, msg) {
+  fs.writeFileSync(path.join(cwd, file), text);
+  run(cwd, "add", file);
+  run(cwd, "commit", "-m", msg);
+}
+
+/** Clone with a pushed, upstream-tracked branch. `squash` lands its content on origin/main, then
+ *  the remote branch is deleted, exactly as a squash-merge with delete_branch_on_merge does. */
+function pushedBranch(name, { squash }) {
+  const work = path.join(dir, "work");
+  run(work, "checkout", "-q", "-b", name, "main");
+  commit(work, `${name.replace("/", "-")}.txt`, name, `feat: ${name}`);
+  run(work, "push", "-q", "-u", "origin", name);
+  run(work, "checkout", "-q", "main");
+  if (squash) {
+    const other = path.join(dir, "other");
+    run(other, "pull", "-q", "origin", "main");
+    commit(other, `${name.replace("/", "-")}.txt`, name, `feat: ${name} (squashed)`);
+    run(other, "push", "-q", "origin", "main");
+    run(other, "push", "-q", "origin", "--delete", name);
+  } else {
+    run(path.join(dir, "other"), "push", "-q", "origin", "--delete", name);
+  }
+}
+
+const locals = () => run(path.join(dir, "work"), "branch", "--format=%(refname:short)").split("\n");
+const remoteRefs = () =>
+  run(path.join(dir, "work"), "for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/")
+    .split("\n").filter(Boolean);
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sweep-"));
+  const bare = path.join(dir, "origin.git");
+  run(dir, "init", "-q", "--bare", "-b", "main", bare);
+  for (const c of ["work", "other"]) {
+    run(dir, "clone", "-q", bare, c);
+    run(path.join(dir, c), "config", "user.email", "t@example.com");
+    run(path.join(dir, c), "config", "user.name", "t");
+    run(path.join(dir, c), "config", "commit.gpgsign", "false");
+  }
+  commit(path.join(dir, "work"), "README", "x", "chore: seed");
+  run(path.join(dir, "work"), "branch", "-M", "main");
+  run(path.join(dir, "work"), "push", "-q", "-u", "origin", "main");
+}, 60_000);
+
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+
+describe("sweepStale", { timeout: 60_000 }, () => {
+  it("reproduces the bug: a plain prune strands a squash-merged branch that -d could have deleted", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/1-a", { squash: true });
+    pushedBranch("fix/2-b", { squash: true });
+    // The old order: delete one branch, then prune everything.
+    run(work, "branch", "-d", "fix/1-a");
+    run(work, "fetch", "--prune", "origin");
+    expect(() => run(work, "branch", "-d", "fix/2-b")).toThrow(/not fully merged/);
+  });
+
+  it("deletes every squash-merged branch whose remote is gone, then prunes their refs", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/1-a", { squash: true });
+    pushedBranch("fix/2-b", { squash: true });
+    run(work, "fetch", "origin"); // a plain fetch, as before: refs still present
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    expect(r.deleted.sort()).toEqual(["fix/1-a", "fix/2-b"]);
+    expect(r.kept).toEqual([]);
+    expect(locals()).toEqual(["main"]);
+    expect(remoteRefs().some((n) => n.includes("fix/"))).toBe(false);
+  });
+
+  it("keeps a branch with unpushed work, and its tracking ref, so a later run can retry", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/3-c", { squash: false });
+    run(work, "checkout", "-q", "fix/3-c");
+    commit(work, "extra.txt", "unpushed", "feat: unpushed work");
+    run(work, "checkout", "-q", "main");
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    expect(r.deleted).toEqual([]);
+    expect(r.kept.map((k) => k.branch)).toEqual(["fix/3-c"]);
+    expect(locals()).toContain("fix/3-c");
+    expect(remoteRefs()).toContain("origin/fix/3-c");
+  });
+
+  it("leaves a branch that a worktree has checked out", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/4-d", { squash: true });
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(["fix/4-d"]) });
+    expect(r.deleted).toEqual([]);
+    expect(r.kept.map((k) => k.branch)).toEqual(["fix/4-d"]);
+    expect(locals()).toContain("fix/4-d");
+  });
+
+  it("prunes a stale ref that has no local branch at all", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/5-e", { squash: true });
+    run(work, "branch", "-d", "fix/5-e");
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    expect(r.deleted).toEqual([]);
+    expect(remoteRefs()).not.toContain("origin/fix/5-e");
+  });
+
+  it("touches nothing when the remote cannot be reached", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/6-f", { squash: true });
+    run(work, "remote", "set-url", "origin", path.join(dir, "missing.git"));
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    expect(r.offline).toBe(true);
+    expect(locals()).toContain("fix/6-f");
+  });
+});
