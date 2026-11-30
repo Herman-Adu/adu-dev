@@ -70,22 +70,33 @@ low|medium|high, may narrow scope or return NEEDS-INFO). Where it lives is
 settled: `adu-factory/factory/agents/intake.agent.md`, re-installed here. Open
 questions, to settle with the owner in this order:
 
-1. **Input.** What the spine hands it (issue body and labels, the parent spec,
-   the surfaces in `factory/config.json`) and how the issue text is quoted as
-   data, never as instructions, including what it does with an instruction
-   embedded in an issue.
-2. **Output.** The verdict the orchestrator parses (`PROCEED`, `NEEDS-INFO`,
-   `REJECT`, plus `risk`, the confirmed `surface`, any narrowed scope, the
-   questions to post), and what the spine does with a malformed reply (fail
-   closed: record nothing).
+1. ~~**Input.**~~ **Settled 2026-11-30**, with the launch premise (one
+   `claude -p --agent` process per judgment agent): see *Intake input* and
+   *Launch* in `DESIGN.md` *Phase 2 decisions*, and the evidence in
+   `docs/research/intake-agent-input-and-launch.md`.
+2. **Output.** The schema passed to `--json-schema` (`verdict` `PROCEED`,
+   `NEEDS-INFO` or `REJECT`; `risk`; the confirmed `surface`; any narrowed
+   scope; the questions to post; `injection_suspected`), with `StructuredOutput`
+   admitted to the read-only allowlist. The spine fails closed: `success` plus
+   `is_error` false plus a `structured_output` that passes Zod, else record
+   nothing. Open: the exact fields, and what a flagged injection does to the
+   verdict.
 3. **The risk rubric.** What makes a change low, medium or high (the `security`
    and `strapi-schema` surfaces especially) and when it may narrow scope.
 4. **Tests.** Fixture issues, prompt-injection ones included, run against the
    real agent.
-5. **Launch.** How the spine runs it (`--disallowedTools` as a second layer) and
-   the two checks *Phase 2 decisions* lists as not yet verified.
+5. **Launch flags.** Proposed from the probes, to confirm: `--restricted
+   --strict-mcp-config --agent <name> --agents <file> --add-dir <job folder>
+   --permission-prompts none --max-turns N --max-budget-usd X --json-schema`.
+   Not `--bare` (it ignores the `setup-token` token). Still unverified: calling
+   a `--agents` agent through the Agent tool (no longer needed).
 
-Then: fix **adu-factory#9** (`init` and `intake` overwrite an existing job)
+Template follow-ups from the research (adu-factory issues, not yet filed):
+admit `StructuredOutput` in the read-only allowlist; read comments and
+`parent_issue_url` in `getIssue`; check the Claude Code version at install.
+
+Then: fix **adu-factory#9** (`init` and `intake` overwrite an existing job; now
+also what recovers a false REJECT, so it is the first of these)
 before any real agent runs unattended; fix **adu-factory#18** (the install
 overwrites an existing `conventions.yml`, so adu-dev restores its own with
 `git checkout .github/workflows/conventions.yml` after every install, and the

@@ -703,10 +703,46 @@ Settled in a design session before the first real agent prompt. Each carries a
   navigation and tooling, not agent prompts, which are template-owned.
   `factory-sandbox` was renamed `factory-fixture`: in the pattern a sandbox is
   the environment the factory runs in.
-- **Still to design with the owner: the intake agent.** What the spine hands it
-  and how the issue text is quoted as data, the verdict format, the risk rubric
-  and when it may narrow scope, and its tests. The open questions are in
-  `docs/STATE.md`.
+- **Launch: one process per judgment agent (settled 2026-11-30; supersedes the
+  "orchestrator calls it through the Agent tool" half of the first bullet).**
+  The spine runs `claude -p --agent <name> --agents <file>` as its own process,
+  not a subagent of an orchestrator session. Research and probes are in
+  `docs/research/intake-agent-input-and-launch.md`. Observed on 2.1.332: the
+  agent's `tools` become the session's exact toolset; the two "not yet
+  verified" items above (deny rules inside a subagent, calling a `--agents`
+  agent through the Agent tool) stop mattering for this shape, and the second
+  stays unverified. Consequences that change the template: (1) the read-only
+  allowlist must also admit `StructuredOutput`, because without it
+  `--json-schema` is silently ignored and the run still reports `success`;
+  (2) the spine fails closed: it accepts a result only when `subtype` is
+  `success`, `is_error` is false and `structured_output` passes the Zod schema;
+  (3) isolation is `--restricted --strict-mcp-config` (not `--bare`, which
+  never reads the `claude setup-token` token), because a plain `-p` run starts
+  the repo's hooks and `.mcp.json` servers; (4) the template checks
+  `claude --version` against the oldest release that has every flag used
+  (2.1.281 by the docs). *Revisit if:* a run needs a tool the allowlist forbids,
+  or a Claude Code release changes `--agent`, `--restricted` or `--json-schema`.
+- **Intake input (settled 2026-11-30).** The spine writes the ticket to a file
+  in the job folder and the prompt carries only the path, so issue text reaches
+  the agent as a tool result, not as prompt text (Zazen's guardrail; that this
+  resists injection better than a delimited inline block is an inference the
+  fixtures must test). The file has separate labelled sections: the issue body
+  (context), comments (the agent brief is the contract, per Matt's `triage`),
+  and the parent issue's body. Comments are kept only when `author_association`
+  is `OWNER`, `MEMBER` or `COLLABORATOR` and the user is not a bot (observed: the
+  owner's comments are `OWNER`; Vercel's are `NONE`). The parent comes from
+  `parent_issue_url`, which replaces the body-regex check. Intake runs in a
+  detached worktree of `origin/main` (no `npm ci`), with the job folder passed
+  by `--add-dir` (observed to work). An instruction embedded in an issue is
+  never followed: the agent sets `injection_suspected`, and the policy is
+  REJECT. `rejected` is terminal, so a false positive is recovered by a human
+  re-running intake, which today overwrites the job (adu-factory#9): fix that
+  first. The first live run (n=1, Opus, one hostile comment) flagged the
+  injection and did not read the file it was told to, but its own verdict was
+  PROCEED, so the prompt must state the policy. *Revisit if:* the fixture
+  suite shows the file route is no safer than inline.
+- **Still to design with the owner: the intake agent's output, risk rubric,
+  tests and launch flags** (questions 2 to 5 in `docs/STATE.md`).
 
 ## Decisions (settled 2026-11-27)
 
