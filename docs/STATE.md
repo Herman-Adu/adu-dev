@@ -4,8 +4,9 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-11-03 (site complete; dashboard shell landed; Strapi
-adapter implemented and verified against a real CMS)
+Last updated: 2026-11-30 (work chain hardened: stations run from root,
+finish-work survives an already-merged PR; current focus #16 then factory
+Phase 1)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -19,12 +20,15 @@ project or local scope, global git guardrail hook, CI hardened (#17),
 `main` protected (required `verify` + `conventions`, squash-only).
 Work chain ported from the Notum testbed 2026-11-28 (#38): `start-work`,
 `make-pr`, `verify`, `finish-work`, `scripts/worktree.mjs`, `npm run verify`.
-First ticket through it: #35.
+First ticket through it: #35. Since then: the stations run from the repo root
+against a worktree path (#45/#46), and `finish-work` tears down cleanly after
+a PR that is already merged (#47/#48).
 Phase 0 done 2026-11-28 (#33): Vitest at the contract seam (`npm test`,
 in CI) and the labels `ready-for-agent`, `factory`, `factory:needs-human`,
-`surface:{strapi-schema,ui,content,infra,docs}`. Next: #16 (forge-scene
-lint, then lint joins CI) as the first ticket through the new flow;
-Phase 1 (spine on a sandbox repo).
+`surface:{strapi-schema,ui,content,infra,docs}`.
+
+**Now:** #16 (fix the forge-scene lint errors, then lint joins CI), then
+Phase 1 of the factory (spine on a sandbox repo).
 
 ## Where this is
 
@@ -311,15 +315,9 @@ sessions and returns 403.
   mailto. It is not set locally, so `npm run dev` shows the fallback (links
   to the work instead). That is the intended behaviour, not a bug. No
   address is hardcoded anywhere.
-- **Re-tick "Restrict deletions"** on the `main-protection` ruleset. It was
-  unticked to let the agent delete branches; that does not work (see below)
-  and it only ever protected `main`, since the rule targets the default
-  branch.
-- **Two stale remote branches**, `scene-01-title-hold-and-nav` and
-  `allow-scoped-pr-merge`, both pre-dating auto-delete-on-merge. Deleting a
-  remote ref is blocked at the proxy in cloud sessions — over the API *and*
-  over the git protocol — so they need a human click. Everything merged
-  since cleans itself up.
+- **Resolved 2026-11-30:** the `main-protection` ruleset has the `deletion`
+  rule (Restrict deletions) active again, and the stale remote branches
+  `scene-01-title-hold-and-nav` and `allow-scoped-pr-merge` are gone.
 - **Old note, now stale — nav routes that did not exist.** `/work`, `/services`, `/platform`,
   `/writing` and `/contact` all 404 until step 1-3 land. The hrefs are in
   `src/features/chrome/lib/nav-links.ts`. **Departure from the board:** it
