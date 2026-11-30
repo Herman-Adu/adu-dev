@@ -56,7 +56,9 @@ Verified on 2026-11-27:
   showed the blocker; about 20 s later both agreed. So anything deciding
   "can this ticket start?" right after tickets are published reads the
   **list**, never the summary.
-- **Make a sub-issue** is not yet exercised here.
+- **Make a sub-issue** works (verified 2026-11-30 on `factory-sandbox`:
+  `-F sub_issue_id={id}` made three children of a parent, and the
+  `sub_issues` list read them back).
 
 Publish blockers first so their ids exist when the dependent ticket is made.
 

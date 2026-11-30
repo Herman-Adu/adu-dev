@@ -5,8 +5,8 @@ was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
 Last updated: 2026-11-30 (work chain hardened: stations run from root,
-finish-work survives an already-merged PR; lint is a CI gate (#44); current
-focus factory Phase 1)
+finish-work survives an already-merged PR; lint is a CI gate (#44); factory
+Phase 1 done, Phase 2 next)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -27,9 +27,17 @@ Phase 0 done 2026-11-28 (#33): Vitest at the contract seam (`npm test`,
 in CI) and the labels `ready-for-agent`, `factory`, `factory:needs-human`,
 `surface:{strapi-schema,ui,content,infra,docs}`.
 
-**Now:** Phase 1 of the factory (spine on a sandbox repo). Its decisions are
-recorded in `docs/factory/DESIGN.md` under *Phase 1 decisions*. Next step:
-create the `adu-factory` and `factory-sandbox` repos.
+**Now:** Phase 1 of the factory is done (2026-11-30). `Herman-Adu/adu-factory`
+(the template) and `Herman-Adu/factory-sandbox` (the install target) exist,
+both public for now, and `npm run phase1:accept` passes 22/22. The exit review,
+with the revisit-trigger walk and what it changes, is in
+`docs/factory/DESIGN.md` under *Phase 1 exit review*.
+
+**Next:** Phase 2 (adu-dev). Prerequisites, in order: merge `adu-factory`
+PR #2 (the acceptance script); reconcile the surface list and decide the two
+open items from the review (`Closes` vs `Refs`, the round budget after a
+human); install the spine into adu-dev with `factory/bin/install.ts`; then
+write the first real agent prompt (intake).
 
 ### Session-start check
 

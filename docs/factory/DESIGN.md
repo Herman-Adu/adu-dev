@@ -72,7 +72,7 @@ sub-issue and blocked-by REST endpoints are to be verified before Phase 1
 
 ### Stages and legal moves
 
-Owned by `factory/bin/job` (Node, one runtime dependency, Zod **(ours)**: Windows is
+Owned by `factory/bin/job.ts` (Node, one runtime dependency, Zod **(ours)**: Windows is
 the primary machine, and every project already has Node; see *Phase 1
 decisions*).
 
@@ -208,7 +208,10 @@ ready, a specific question as a PR comment, label `factory:needs-human`.
 **Merging the PR yourself is approval** (Zazen V2). Phase 1 runs with
 **auto-merge off**: every PR escalates, by design (Matt's "start slow").
 
-After merge, `bin/job` closes the issue and ticks nothing it can't verify.
+After merge, `bin/job` closes the issue and ticks nothing it can't verify. With
+auto-merge off the human merges, and `job reconcile <issue>` then moves the job
+from `needs-human` to `merged` (only if the host says the PR merged) and closes
+the issue. `bin/job merge` is a Phase 4 item and does not exist yet.
 `/implement` never closes tickets (Matt), so the spine owns closure; that is
 what moves the frontier.
 
@@ -342,9 +345,15 @@ The point of the harness is that the same mistake never happens twice.
                reviewer-ui, reviewer-security, reviewer-schema, approver
   skills/factory/SKILL.md      the orchestrator: /factory run [n]
 factory/
-  bin/job  bin/gate  bin/route  bin/worktree     Node, Zod only (runtime)
-  config.json      concurrency, max_rounds, routing, models, exclusive_surfaces,
-                   protected_paths, queue_label (ready-for-agent), auto_merge
+  src/             schemas, stages, store, frontier, intake, gate, route, github
+  bin/job.ts  bin/gate.ts  bin/worktree.ts  bin/install.ts
+                   Node type stripping, Zod only (runtime). Run as
+                   `node factory/bin/job.ts <cmd>`; this doc writes `bin/job`
+                   as shorthand. Routing is `src/route.ts`, reached through
+                   `job reviewers <issue>`: there is no `bin/route`.
+  config.json      concurrency, maxRounds, routing, models, exclusiveSurfaces,
+                   protectedPaths, queueLabel (ready-for-agent), autoMerge,
+                   surfaces (the project's allowed `surface:*` values)
   checks.json      per-project gate commands
   worktree.json    per-project worktree recipe
   dashboard.html   reads factory/jobs/*/job.json
@@ -463,7 +472,7 @@ The template carries these into every project, so no project re-decides them.
 | Phase | Done when |
 |---|---|
 | 0. Prefactoring | Vitest in adu-dev (Q3); `ready-for-agent`, `factory:needs-human` and `surface:*` labels created; overlapping skills and plugins retired (see *Harness hygiene*). |
-| 1. Spine on a sandbox repo | A throwaway repo with three seeded tickets (one blocked by another) runs end to end: frontier correct, gate fails a broken build, illegal moves refused, kill-and-resume works. Auto-merge off. Spine only: stub agents write canned verdicts. **Exit review.** |
+| 1. Spine on a sandbox repo (**done 2026-11-30**, see *Phase 1 exit review*) | A throwaway repo with three seeded tickets (one blocked by another) runs end to end: frontier correct, gate fails a broken build, illegal moves refused, kill-and-resume works. Auto-merge off. Spine only: stub agents write canned verdicts. **Exit review.** |
 | 2. adu-dev | Real agent prompts. Two real tickets from a `/to-tickets` run land as reviewed PRs you merge. `factory/dashboard.html` is built here, once real jobs exist. **Exit review.** |
 | 3. Notum | One contract → schema → content → adapter chain lands on the dev Strapi, drift gate proven by a deliberately destructive ticket it blocks. Second consumer: tags replace SHA pins. **Exit review.** |
 | 4. Open the throttle | Auto-merge for `low` risk, concurrency 3, cheaper reviewer tier as a measured experiment. **Exit review.** |
@@ -545,6 +554,85 @@ them.
   `schemaVersion` bump. *Revisit if:* a drift signal cannot be computed from
   these fields.
 
+## Phase 1 exit review (2026-11-30)
+
+**Result.** `adu-factory` (the template) and `factory-sandbox` (the install
+target) pass `npm run phase1:accept`: 17 checks in part 1, 5 in part 2 after a
+human squash-merged A's PR. Template unit tests: 32. The script runs the
+sandbox's *installed* spine, so it proves the install as well as the template.
+The run covers the frontier (B refused while A is open, ready after A's merged
+PR and closed issue), three illegal moves plus two more, a broken build
+stopped at the gate, the round budget, the protected-path rule, and
+kill-and-resume.
+
+**Revisit-if triggers, walked.** None fired.
+
+| Decision | Fired? |
+|---|---|
+| Spine only, stub agents | No. Every bug was found without a real agent's output. |
+| Two repos | No. The sandbox earned its keep: the install step and `--after-merge` both exercise things the template alone cannot. |
+| Zod the only dependency | No. |
+| Node type stripping | No. Ran on local Node 24.0.0 as well as the pinned 26. Every syntax used was erasable. |
+| Kill-and-resume hook | Not tested against a real crash. See *Limits*. |
+| `bin/worktree` port | No. `worktree.json` was enough. |
+| Full stage machine | No. A missing `build -> gate` rule was found by the first test run, so a *legal* move was refused once. Fixed. |
+| Blocker counts as merged | No. A **squash** merge was matched by its head branch. |
+| `protected_paths` | No. |
+| Stub approver always escalates | No, until Phase 4. |
+| `factory.lock.json` SHA pin | No. |
+| Stable fields only | No. |
+
+**What was learned, and what it changes.**
+
+1. **`needs-human -> merged` is a real edge.** With auto-merge off, a human
+   merges outside the spine, so the machine needs a way to learn that. Added,
+   guarded by a fact the caller observes from the host (`prMerged`), never by
+   the machine itself. Not a superseded decision: the stage list was a sketch.
+2. **There is no `bin/route`.** Routing is a pure function in `src/route.ts`
+   behind `job reviewers`. The *Template layout* section is corrected.
+3. **Commands carry `.ts`.** Type stripping needs the extension, so
+   `node factory/bin/job.ts`. `bin/job` stays as shorthand in prose.
+4. **Surfaces are config, not a fixed enum.** The allowed list is
+   `config.surfaces`. adu-dev's labels are `ui, strapi-schema, content, infra,
+   docs`; this doc's surfaces are `contract, ui, strapi-schema,
+   strapi-content, security`. **Open: Phase 2 must reconcile the two** before
+   the first real intake, or every ticket fails the surface check.
+5. **`gh pr ready` is GraphQL.** REST cannot take a PR out of draft. The
+   escalate step ("PR marked ready") works locally but is **blocked in cloud
+   sessions**. Fine while the runner is this machine; a cloud runner needs
+   another answer (open the PR non-draft, or accept a human click).
+6. **The first push to an empty repo is a human step.** The global guardrail
+   blocks pushes to `main`, correctly. Installing into a brand-new repo needs
+   the person to push the first commit. Everything after that goes through a
+   branch and a PR.
+7. **`Refs #n` versus `Closes #n`.** The sandbox PR used `Refs` so the spine's
+   own closing of the issue was visible. Production PRs say `Closes #n`, so
+   GitHub closes the issue on merge and `reconcile` finds it already closed.
+   **Proposed, for you to confirm:** keep `Closes` (one fewer thing to break)
+   and treat the spine's close as a backstop that must be idempotent.
+8. **The round budget does not reset after a human.** `needs-human -> build`
+   increments the round, so the next failure escalates at once. **Open:**
+   either reset the budget on human resume (needs a field, so a
+   `schemaVersion` bump) or accept it. Not decided here.
+
+**Limits, stated plainly.**
+
+- Kill-and-resume is proven for a process that dies *after* a job is persisted
+  (the hook) and for a stray `.tmp` from a killed write. A kill *before* the
+  rename loses that one in-flight transition, by design; the stage restarts.
+  That is the accepted cost in the hazards table, not a surprise.
+- Nothing here ran a real agent, a real review, or `Closes`-driven closure.
+- The gate runs `npm ci` per worktree, so a job is slow to start. Fine at
+  concurrency 2; revisit before raising it.
+
+**Is Phase 2 still next?** Yes. Its prerequisites, in order:
+
+1. Merge `adu-factory` PR #2 (the acceptance script), so it is on `main`.
+2. Reconcile the surface list (item 4) and decide items 7 and 8.
+3. Install into adu-dev with `bin/install.ts`, pin the SHA, and write
+   adu-dev's `checks.json` from the table in *Gate*.
+4. Only then write the first real agent prompt (intake).
+
 ## Decisions (settled 2026-11-27)
 
 - **Q1. Sub-issues and blocked-by over REST: supported.** Verified by reads
@@ -556,8 +644,9 @@ them.
   Local `gh` is 2.83.2, which lacks the `gh issue create --parent` /
   `--blocked-by` flags Matt's template uses (2.94+), and those go through
   GraphQL anyway. So writes use REST, documented in
-  `docs/agents/issue-tracker.md`. **Writes are untested** until the Phase 1
-  sandbox creates its tickets (see *Phase 1 decisions*, two repos).
+  `docs/agents/issue-tracker.md`. **Writes verified 2026-11-30** on
+  `factory-sandbox`: `POST …/sub_issues` and `POST …/dependencies/blocked_by`
+  both worked, and reading the lists back showed the edges.
 - **Q2. Queue label: `ready-for-agent`.** One vocabulary with Matt's triage
   roles. Labels need triage or write access, so it stays the trust boundary.
   The factory's own exit state keeps `factory:needs-human`.
