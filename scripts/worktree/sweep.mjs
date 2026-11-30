@@ -60,3 +60,13 @@ export function sweepStale({ git, remote, inUse }) {
   }
   return result;
 }
+
+/** Refresh the remote without pruning. `--no-prune` is explicit: `fetch.prune` or
+ *  `remote.<name>.prune` in git config would otherwise prune the refs the sweep kept. */
+export function fetchWithoutPruning({ git, remote }) {
+  try {
+    git(["fetch", "--no-prune", remote]);
+  } catch {
+    /* offline is fine */
+  }
+}

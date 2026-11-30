@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
-import { sweepStale } from "./worktree/sweep.mjs";
+import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -209,11 +209,7 @@ function deleteBranch(root, branch) {
   const swept = sweepStale({ git: (args) => git(args, root), remote: "origin", inUse });
   for (const b of swept.deleted) console.error(`worktree: deleted merged local branch ${b}`);
   for (const k of swept.kept) console.error(`worktree: kept ${k.branch}, its remote is gone (${k.reason})`);
-  try {
-    git(["fetch", "origin"], root);
-  } catch {
-    /* offline is fine */
-  }
+  fetchWithoutPruning({ git: (args) => git(args, root), remote: "origin" });
 }
 
 const [cmd, ...rest] = process.argv.slice(2);

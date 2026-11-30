@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { parsePruneDryRun, sweepStale } from "./sweep.mjs";
+import { fetchWithoutPruning, parsePruneDryRun, sweepStale } from "./sweep.mjs";
 
 describe("parsePruneDryRun", () => {
   it("reads branch names, slashes included, and ignores the other lines", () => {
@@ -138,5 +138,20 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
     expect(r.offline).toBe(true);
     expect(locals()).toContain("fix/6-f");
+  });
+
+  it("a fetch afterwards must not prune the refs it kept, even with fetch.prune configured", () => {
+    const work = path.join(dir, "work");
+    run(work, "config", "fetch.prune", "true");
+    pushedBranch("fix/7-g", { squash: false });
+    run(work, "checkout", "-q", "fix/7-g");
+    commit(work, "extra.txt", "unpushed", "feat: unpushed work");
+    run(work, "checkout", "-q", "main");
+    sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    fetchWithoutPruning({ git: gitIn(work), remote: "origin" });
+    expect(remoteRefs()).toContain("origin/fix/7-g");
+    // and the config really would have pruned it: a bare fetch drops the ref
+    run(work, "fetch", "origin");
+    expect(remoteRefs()).not.toContain("origin/fix/7-g");
   });
 });
