@@ -604,8 +604,10 @@ kill-and-resume.
    `surface:security`) were created in adu-dev. Why: the design's Strapi
    ticket shapes need `contract` and `strapi-content`, the security reviewer
    needs `security`, and dropping adu-dev's three would orphan existing
-   labels. Cost: a bigger label set, and `content`, `infra` and `docs` get
-   only the two always-on reviewers until routing says otherwise.
+   labels. Cost: a bigger label set, and `content`, `infra` and `docs` have no
+   surface-specific reviewer: they get the two always-on reviewers, plus
+   `reviewer-security` when risk is `high` (routing by risk applies to every
+   surface), until routing says otherwise.
 5. **`gh pr ready` is GraphQL.** REST cannot take a PR out of draft. The
    escalate step ("PR marked ready") works locally but is **blocked in cloud
    sessions**. Fine while the runner is this machine; a cloud runner needs
