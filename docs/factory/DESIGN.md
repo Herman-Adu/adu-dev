@@ -593,10 +593,14 @@ kill-and-resume.
 3. **Commands carry `.ts`.** Type stripping needs the extension, so
    `node factory/bin/job.ts`. `bin/job` stays as shorthand in prose.
 4. **Surfaces are config, not a fixed enum.** The allowed list is
-   `config.surfaces`. adu-dev's labels are `ui, strapi-schema, content, infra,
-   docs`; this doc's surfaces are `contract, ui, strapi-schema,
-   strapi-content, security`. **Open: Phase 2 must reconcile the two** before
-   the first real intake, or every ticket fails the surface check.
+   `config.surfaces`, and intake checks membership in it. The starter ships the
+   union of both vocabularies (`contract, ui, strapi-schema, strapi-content,
+   security, content, infra, docs`), so every label adu-dev has today passes
+   intake. What is **open** is a vocabulary choice, not a failure: this doc
+   names `contract`, `strapi-content` and `security`, which adu-dev has no
+   labels for, and adu-dev's `content`, `infra` and `docs` are not routed
+   anywhere in this doc. Phase 2 should pick one list, create the missing
+   labels, and trim `config.surfaces` to match.
 5. **`gh pr ready` is GraphQL.** REST cannot take a PR out of draft. The
    escalate step ("PR marked ready") works locally but is **blocked in cloud
    sessions**. Fine while the runner is this machine; a cloud runner needs
@@ -628,7 +632,7 @@ kill-and-resume.
 **Is Phase 2 still next?** Yes. Its prerequisites, in order:
 
 1. Merge `adu-factory` PR #2 (the acceptance script), so it is on `main`.
-2. Reconcile the surface list (item 4) and decide items 7 and 8.
+2. Choose the surface vocabulary (item 4) and decide items 7 and 8.
 3. Install into adu-dev with `bin/install.ts`, pin the SHA, and write
    adu-dev's `checks.json` from the table in *Gate*.
 4. Only then write the first real agent prompt (intake).
