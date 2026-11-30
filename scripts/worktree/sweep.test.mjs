@@ -154,4 +154,25 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     run(work, "fetch", "origin");
     expect(remoteRefs()).not.toContain("origin/fix/7-g");
   });
+
+  it("finds a renamed local branch through its upstream and deletes it", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/8-h", { squash: true });
+    run(work, "branch", "-m", "fix/8-h", "saved"); // upstream stays origin/fix/8-h
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set() });
+    expect(r.deleted).toEqual(["saved"]);
+    expect(locals()).toEqual(["main"]);
+    expect(remoteRefs()).not.toContain("origin/fix/8-h");
+  });
+
+  it("keeps the ref while a renamed branch is checked out in a worktree", () => {
+    const work = path.join(dir, "work");
+    pushedBranch("fix/9-i", { squash: true });
+    run(work, "branch", "-m", "fix/9-i", "saved");
+    const r = sweepStale({ git: gitIn(work), remote: "origin", inUse: new Set(["saved"]) });
+    expect(r.deleted).toEqual([]);
+    expect(r.kept.map((k) => k.branch)).toEqual(["saved"]);
+    expect(locals()).toContain("saved");
+    expect(remoteRefs()).toContain("origin/fix/9-i");
+  });
 });

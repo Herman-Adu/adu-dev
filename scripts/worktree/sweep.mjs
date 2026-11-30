@@ -4,7 +4,7 @@
 // such a branch only while its upstream ref still exists and matches. A blanket `fetch --prune`
 // removes that ref for every branch the remote has deleted, which strands the others: `-d` then
 // refuses and only `-D` (blocked on purpose) would delete them. So: `-d` first, prune second, and
-// prune only the refs whose local branch is gone.
+// prune only the refs whose local branches are gone.
 
 /** `git remote prune --dry-run <remote>` -> branch names, e.g. ["docs/10-x"]. */
 export function parsePruneDryRun(text, remote) {
@@ -34,28 +34,36 @@ export function sweepStale({ git, remote, inUse }) {
     result.offline = true;
     return result;
   }
+  // A local branch depends on a stale ref by name or by its configured upstream. A renamed
+  // branch keeps its old upstream, and `-d` judges it against that.
+  const locals = git(["for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads"])
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      const [name, upstream = ""] = line.split("\t");
+      return { name, upstream };
+    });
   for (const branch of stale) {
-    let hasLocal = true;
-    try {
-      git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
-    } catch {
-      hasLocal = false;
-    }
-    if (hasLocal) {
-      if (inUse.has(branch)) {
-        result.kept.push({ branch, reason: "checked out in a worktree" });
+    const ref = `${remote}/${branch}`;
+    let blocked = false;
+    for (const { name } of locals.filter((l) => l.name === branch || l.upstream === ref)) {
+      if (inUse.has(name)) {
+        result.kept.push({ branch: name, reason: "checked out in a worktree" });
+        blocked = true;
         continue;
       }
       try {
-        git(["branch", "-d", branch]);
-        result.deleted.push(branch);
+        git(["branch", "-d", name]);
+        result.deleted.push(name);
       } catch (e) {
-        // Keep the tracking ref too: it is what lets a later run delete this branch.
-        result.kept.push({ branch, reason: errText(e) });
-        continue;
+        result.kept.push({ branch: name, reason: errText(e) });
+        blocked = true;
       }
     }
-    git(["update-ref", "-d", `refs/remotes/${remote}/${branch}`]);
+    // Keep the tracking ref while any branch still depends on it: it is what lets a later run
+    // delete that branch.
+    if (blocked) continue;
+    git(["update-ref", "-d", `refs/remotes/${ref}`]);
     result.pruned.push(branch);
   }
   return result;
