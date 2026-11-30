@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 
 const STEPS = [
   ["typecheck"],
+  ["lint"],
   ["test"],
   ["house-rules"],
   ["skills:check"],

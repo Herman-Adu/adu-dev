@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   COLOR,
@@ -20,15 +20,6 @@ export interface ForgeSceneProps {
 }
 
 const dummy = new THREE.Object3D();
-
-function useShardField(
-  count: number,
-  seed: number,
-): { shards: Shard[]; ref: React.RefObject<THREE.InstancedMesh | null> } {
-  const shards = useMemo(() => buildShards(count, seed), [count, seed]);
-  const ref = useRef<THREE.InstancedMesh>(null);
-  return { shards, ref };
-}
 
 function applyShards(
   mesh: THREE.InstancedMesh | null,
@@ -71,10 +62,16 @@ function applyShards(
 }
 
 export function ForgeScene({ progress }: ForgeSceneProps) {
-  const { camera } = useThree();
-
-  const neutral = useShardField(FORGE.shardCount, 20261102);
-  const accent = useShardField(FORGE.accentCount, 77001);
+  const neutralShards = useMemo(
+    () => buildShards(FORGE.shardCount, 20261102),
+    [],
+  );
+  const accentShards = useMemo(
+    () => buildShards(FORGE.accentCount, 77001),
+    [],
+  );
+  const neutralRef = useRef<THREE.InstancedMesh>(null);
+  const accentRef = useRef<THREE.InstancedMesh>(null);
 
   const coreRef = useRef<THREE.Group>(null);
   const orbitRef = useRef<THREE.Group>(null);
@@ -82,15 +79,15 @@ export function ForgeScene({ progress }: ForgeSceneProps) {
   // Paint the end state once on mount. If motion is reduced the scene is
   // never driven again, so this IS the scene — it must be correct alone.
   useLayoutEffect(() => {
-    applyShards(neutral.ref.current, neutral.shards, 1);
-    applyShards(accent.ref.current, accent.shards, 1);
-  }, [neutral.ref, neutral.shards, accent.ref, accent.shards]);
+    applyShards(neutralRef.current, neutralShards, 1);
+    applyShards(accentRef.current, accentShards, 1);
+  }, [neutralShards, accentShards]);
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const t = clamp01(progress.current ?? 1);
 
-    applyShards(neutral.ref.current, neutral.shards, t);
-    applyShards(accent.ref.current, accent.shards, t);
+    applyShards(neutralRef.current, neutralShards, t);
+    applyShards(accentRef.current, accentShards, t);
 
     // Core emerges in the back half, once the shell has started to form.
     const coreT = easeOutExpo(clamp01((t - 0.35) / 0.5));
@@ -150,7 +147,7 @@ export function ForgeScene({ progress }: ForgeSceneProps) {
       </group>
 
       <instancedMesh
-        ref={neutral.ref}
+        ref={neutralRef}
         args={[undefined, undefined, FORGE.shardCount]}
         frustumCulled={false}
       >
@@ -164,7 +161,7 @@ export function ForgeScene({ progress }: ForgeSceneProps) {
       </instancedMesh>
 
       <instancedMesh
-        ref={accent.ref}
+        ref={accentRef}
         args={[undefined, undefined, FORGE.accentCount]}
         frustumCulled={false}
       >
