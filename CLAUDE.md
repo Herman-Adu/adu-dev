@@ -3,6 +3,10 @@
 **Starting a session? Read `docs/STATE.md` first** — it holds current
 status, decisions already made, and what is next.
 
+Cross-repo context (where the other repos are, the shared settings baseline)
+lives in the home repo, `adu-dev-home` (private): `../adu-dev-home/AGENTS.md`.
+This file's rules win for adu-dev.
+
 ## Architecture
 
 Hybrid atomic + feature-sliced. The split is load-bearing, not cosmetic.

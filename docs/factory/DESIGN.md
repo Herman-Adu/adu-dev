@@ -511,7 +511,7 @@ them.
   prompts start in Phase 2. *Revisit if:* a spine bug can only be found with
   a real agent's output.
 - **Two repos from day one:** `adu-factory` (the template) and
-  `factory-sandbox` (the install target) with three seeded tickets: A, B
+  `factory-sandbox` (the install target, since renamed `factory-fixture`) with three seeded tickets: A, B
   blocked by A, C fails on purpose. Creating them also tests the REST
   sub-issue and blocked-by writes, which closes the Q1 "writes untested"
   item. *Revisit if:* maintaining two repos costs more than the isolation
@@ -557,7 +557,7 @@ them.
 ## Phase 1 exit review (2026-11-30)
 
 **Result.** `adu-factory` (the template) and `factory-sandbox` (the install
-target) pass `npm run phase1:accept`: 17 checks in part 1, 5 in part 2 after a
+target, since renamed `factory-fixture`) pass `npm run phase1:accept`: 17 checks in part 1, 5 in part 2 after a
 human squash-merged A's PR. Template unit tests: 32. The script runs the
 sandbox's *installed* spine, so it proves the install as well as the template.
 The run covers the frontier (B refused while A is open, ready after A's merged
@@ -663,7 +663,7 @@ kill-and-resume.
   `--blocked-by` flags Matt's template uses (2.94+), and those go through
   GraphQL anyway. So writes use REST, documented in
   `docs/agents/issue-tracker.md`. **Writes verified 2026-11-30** on
-  `factory-sandbox`: `POST …/sub_issues` and `POST …/dependencies/blocked_by`
+  `factory-sandbox` (now `factory-fixture`): `POST …/sub_issues` and `POST …/dependencies/blocked_by`
   both worked, and reading the lists back showed the edges.
 - **Q2. Queue label: `ready-for-agent`.** One vocabulary with Matt's triage
   roles. Labels need triage or write access, so it stays the trust boundary.
