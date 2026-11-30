@@ -4,7 +4,7 @@ description: >
   Fix and resolve the unresolved review threads on a GitHub pull request,
   from Copilot or a human. Run it after pushing a PR and whenever a review
   lands threads. GitHub only.
-argument-hint: "[pr-number | pr-url]"
+argument-hint: "[pr-number | pr-url] [in <absolute worktree path>]"
 ---
 
 # Resolve Review Suggestions
@@ -24,6 +24,16 @@ context and summarise them in the report.
 
 **Be automated.** Ask only when no single PR can be identified, the
 worktree has unrelated dirty changes, or a thread needs a product decision.
+
+## Phase 0 — Where to work
+
+The argument may end in `in <absolute worktree path>`. Then every `git`,
+`npm` and file edit in this run happens in that worktree: `git -C "<path>"`,
+or one `cd "<path>" && ...` per command (a `cd` does not persist), and edits use
+absolute paths under it. Never check out or edit anything in the main checkout,
+so the whole chain runs from the repo root with no branch switching. Confirm
+`git -C "<path>" branch --show-current` matches the PR head in Phase 1 and stop
+if it does not. With no path, work in the current directory as before.
 
 ## Phase 1 — Resolve the PR
 
@@ -53,7 +63,8 @@ git status --short
 git branch --show-current
 ```
 
-Switch only when the worktree is clean (`git fetch origin <head>` then
+With a Phase 0 path, the branch is already checked out there: do not switch.
+Otherwise switch only when the worktree is clean (`git fetch origin <head>` then
 `git checkout <head>` — in cloud sessions `gh pr checkout` is GraphQL and will 403). If there
 are unrelated changes, stop and say so. Never stash the user's work.
 
@@ -179,6 +190,14 @@ the **pushed** head. Verify only counts for what the PR contains:
   uncommitted changes.
 - Before reporting, confirm the verified worktree's `HEAD` equals the PR head
   SHA and `git status --porcelain` is empty.
+
+Print the rest of the chain as a paste-ready block with the real values, the
+worktree path included:
+
+```
+/verify <worktree path>
+/finish-work <issue n>   (from the main checkout)
+```
 
 A green verify on a matching head plus a clean PR means the PR is ready for the
 user to merge. `/finish-work` stays user-invoked.
