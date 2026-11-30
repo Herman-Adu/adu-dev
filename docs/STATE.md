@@ -47,9 +47,9 @@ an existing job). Fix it before the factory runs unattended.
 
 The home repo `Herman-Adu/adu-dev-home` (private) exists, applying Matt Pocock's
 Home Repo pattern: a `repos.json` registry, `AGENTS.md` pointers generated from
-it, a settings baseline and a report-only audit (`npm run audit` there). Every
-repo but adu-dev now has the same `main-protection` ruleset, which is also what
-triggers Copilot's review. adu-dev still has legacy branch protection plus an
+it, a settings baseline and a report-only audit (`npm run audit` there).
+adu-factory, factory-fixture and adu-dev-home now have the same
+`main-protection` ruleset, which is also what triggers Copilot's review. adu-dev still has legacy branch protection plus an
 older ruleset, and the Notum testbed has legacy protection only: align them to
 the baseline, or give them a profile. Cross-repo context lives in the home repo:
 `../adu-dev-home/AGENTS.md`.
