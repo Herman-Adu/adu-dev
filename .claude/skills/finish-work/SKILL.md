@@ -47,10 +47,14 @@ All three must hold on the **head SHA about to merge**:
    never merge on a partial result or a stale SHA. `mergeStateStatus` `BEHIND`:
    `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/update-branch`, then wait for the
    new head's runs.
-2. Copilot has reviewed **this head**: a review by `copilot-pull-request-reviewer[bot]`
-   whose `commit_id` equals the head SHA (a few minutes per push). Wait at most
-   15 minutes; if none appears, stop and ask the user, who decides whether to
-   merge without it.
+2. Copilot has reviewed **this head**. GitHub cannot enforce this, so this
+   station does: `node scripts/worktree.mjs gate <pr> <head SHA>`; merge only on
+   exit `0` (exit `3` refuses, and any other failure is a refusal too). The SHA
+   pins the head, so the gate and step 4 clear the same commit. Reviews take a
+   few minutes per push: re-run every ~30 s for at most 15 minutes, then stop and
+   ask the user, who decides whether to merge without it. The gate prints
+   `ok (waived)` for an `update-branch` merge commit; say so in the report.
+   Rules and reasoning: `docs/factory/DESIGN.md`, "Copilot-on-head merge rule".
 3. No unresolved review thread, listed exactly as `resolve-review-suggestions`
    Phase 3 does (CCR route in cloud sessions, paginated GraphQL locally).
    Unresolved threads: stop and run `resolve-review-suggestions <pr>`; this station

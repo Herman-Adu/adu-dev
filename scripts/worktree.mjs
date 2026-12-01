@@ -6,6 +6,7 @@
 //   node scripts/worktree.mjs create <branch> [base]     last stdout line = absolute path
 //   node scripts/worktree.mjs dev start|stop <worktree> [--port N]
 //   node scripts/worktree.mjs cleanup <branch>
+//   node scripts/worktree.mjs gate <pr> [head-sha]       exit 0 only if Copilot reviewed the head
 //
 // Worktrees are cut from origin/<base>, live in <repo-parent>/worktrees/, and are
 // never nested. Cleanup refuses to run from inside the tree it removes.
@@ -15,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
+import { copilotReviewVerdict } from "./worktree/gate.mjs";
 import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
@@ -227,6 +229,36 @@ function deleteBranch(root, branch) {
   fetchWithoutPruning({ git: (args) => git(args, root), remote: "origin" });
 }
 
+/** Exit 0 only when Copilot has reviewed the PR head, or the update-branch waiver holds. [sha] pins the head the caller cleared. */
+function gate(pr, sha) {
+  if (!/^[0-9]+$/.test(pr ?? "") || (sha !== undefined && !/^[0-9a-f]{7,40}$/.test(sha))) die("usage: gate <pr-number> [head-sha]", 2);
+  const cwd = canonicalRoot();
+  const gh = (args) => JSON.parse(execFileSync("gh", ["api", ...args], { encoding: "utf8", cwd, maxBuffer: 64 * 1024 * 1024 }));
+  const prData = gh([`repos/{owner}/{repo}/pulls/${pr}`]);
+  const head = prData.head.sha;
+  // --slurp: one array of pages, so a long review history cannot hide the head review.
+  const reviews = gh(["--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${pr}/reviews?per_page=100`]).flat();
+  const headParents = gh([`repos/{owner}/{repo}/commits/${head}`]).parents.map((p) => p.sha);
+  // A parent is already on the base when base...parent is "behind" or "identical".
+  const onBase = (parent) => ["behind", "identical"].includes(gh([`repos/{owner}/{repo}/compare/${prData.base.ref}...${parent}`]).status);
+  // Ancestry alone does not prove the merge is clean: it must also equal what git
+  // produces merging the parents itself, so conflict edits or extra files refuse.
+  const isCleanMerge = () => {
+    try {
+      const run = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+      run(["fetch", "--quiet", "origin", `refs/pull/${pr}/head`]);
+      const merged = run(["merge-tree", "--write-tree", "--no-messages", headParents[0], headParents[1]]).split("\n")[0];
+      return headParents.length === 2 && merged === run(["rev-parse", `${head}^{tree}`]);
+    } catch {
+      return false; // a conflict (merge-tree exits 1) or any git failure: no waiver
+    }
+  };
+  const mergesOnlyBase = headParents.length > 1 && headParents.slice(1).every(onBase) && isCleanMerge();
+  const v = copilotReviewVerdict({ reviews, head, expectedHead: sha, headParents, mergesOnlyBase });
+  console.log(`${v.ok ? "ok" : "refuse"}${v.waived ? " (waived)" : ""}: ${v.reason}`);
+  if (!v.ok) throw new Exit(3);
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 try {
   if (cmd === "root") console.log(canonicalRoot());
@@ -234,7 +266,8 @@ try {
   else if (cmd === "create") create(...rest);
   else if (cmd === "dev") await dev(...rest);
   else if (cmd === "cleanup") await cleanup(...rest);
-  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch>", 2);
+  else if (cmd === "gate") gate(...rest);
+  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | gate <pr> [head-sha]", 2);
 } catch (e) {
   if (e instanceof Exit) process.exitCode = e.code;
   else {

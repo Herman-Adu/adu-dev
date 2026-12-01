@@ -218,6 +218,55 @@ the issue. `bin/job merge` is a Phase 4 item and does not exist yet.
 `/implement` never closes tickets (Matt), so the spine owns closure; that is
 what moves the frontier.
 
+#### Copilot-on-head merge rule: a procedure gate, not a ruleset gate (decided 2026-12-01, adu-dev#74)
+
+The rule: head sha pinned, Copilot's review submitted on that head, no
+unresolved threads. adu-dev#68 merged two minutes before Copilot's review of
+its head landed, so the rule was kept by whoever merges and one fast merge
+broke it.
+
+- **Observed** (`GET repos/Herman-Adu/adu-dev/rulesets`): `main-protection`
+  has `copilot_code_review` with `review_on_push: true` and
+  `review_draft_pull_requests: false`, `pull_request` with
+  `required_approving_review_count: 0` and
+  `required_review_thread_resolution: true`.
+- **Documented** (GitHub Docs, read 2026-12-01:
+  <https://docs.github.com/en/copilot/how-tos/use-copilot-agents/request-a-code-review/configure-automatic-review>,
+  <https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/code-review>,
+  <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets>):
+  those settings are triggers. The docs say
+  "If this option is not selected, Copilot will only review the pull request
+  once" and that Copilot's reviews do not count toward required approvals by
+  default. They state no rule that blocks a merge until Copilot has reviewed
+  the head. The rule type's own API fields are not documented on those pages;
+  `review_on_push` is read from the live ruleset only.
+- **Decision:** a mechanical gate is not available, so the merging station
+  enforces it and fails closed. `node scripts/worktree.mjs gate <pr>` (verdict
+  in `scripts/worktree/gate.mjs`, tests first) exits `3` unless a submitted,
+  not dismissed review by `copilot-pull-request-reviewer[bot]` has `commit_id`
+  equal to the head. `finish-work` runs it as gate item 2 with the head sha it
+  will merge (a moved head is refused) and merges only on exit `0`. The command
+  is not covered by a test of its own: the `gh` calls are thin, and any failure
+  there exits non-zero.
+  Counting Copilot as a required approval was rejected: it would block on
+  approval, not on review of the head, and an approval is dismissed by the next
+  push anyway.
+- **Waiver, now in code:** a head with more than one parent passes as
+  `ok (waived)` when its first parent carries a Copilot review and every other
+  parent is already on the base branch (`compare base...parent` is `behind` or
+  `identical`). This is the `update-branch` merge commit Copilot never
+  re-reviews. A one-parent head never qualifies. The merge must also be
+  clean: its tree has to equal `git merge-tree --write-tree <parent1> <parent2>`,
+  so conflict-resolution edits, extra files, or any git failure refuse the
+  waiver. Only two-parent merges qualify.
+- **Other repos sharing the ruleset:** adu-factory, factory-fixture and
+  adu-dev-home have no merge station today (observed 2026-12-01: no
+  `.claude/skills`, and no merge script in `scripts/`), so there is nothing to
+  apply the check to; the human merges and `job reconcile` observes. adu-factory's
+  Phase 4 `bin/job merge` must call the same verdict before it merges, and its
+  test list gets a "no review on head refuses" case. adu-dev-home is not ported
+  because it has no PR-landing skill; revisit if it gains one.
+
 ## Backend provisioner (Strapi surface)
 
 From `docs/research/strapi-mcp-and-nextjs-workflow.md`. The contract stays the
