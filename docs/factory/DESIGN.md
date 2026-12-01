@@ -260,8 +260,7 @@ broke it.
 - **Other repos sharing the ruleset:** adu-factory, factory-fixture and
   adu-dev-home have no merge station today (observed 2026-12-01: no
   `.claude/skills`, and no merge script in `scripts/`), so there is nothing to
-  apply the check to; the human merges and `job reconcile` observes.
- adu-factory's
+  apply the check to; the human merges and `job reconcile` observes. adu-factory's
   Phase 4 `bin/job merge` must call the same verdict before it merges, and its
   test list gets a "no review on head refuses" case. adu-dev-home is not ported
   because it has no PR-landing skill; revisit if it gains one.
