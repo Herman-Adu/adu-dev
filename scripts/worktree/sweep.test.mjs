@@ -26,8 +26,12 @@ describe("parsePruneDryRun", () => {
 
 // Real repos, no mocks: the bug is git's own behaviour (squash merge + pruned tracking ref).
 let dir;
+let emptyConfig;
+// Every git call here runs with the developer's global and system config shut out, so the
+// suite's result cannot depend on whoever runs it. Exercised below for fetch.prune only.
+const isolatedEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: emptyConfig, GIT_CONFIG_NOSYSTEM: "1" });
 const run = (cwd, ...args) =>
-  execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  execFileSync("git", args, { cwd, encoding: "utf8", env: isolatedEnv(), stdio: ["ignore", "pipe", "pipe"] }).trim();
 const gitIn = (cwd) => (args) => run(cwd, ...args);
 
 function commit(cwd, file, text, msg) {
@@ -62,6 +66,8 @@ const remoteRefs = () =>
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "sweep-"));
+  emptyConfig = path.join(dir, "empty.gitconfig");
+  fs.writeFileSync(emptyConfig, "");
   const bare = path.join(dir, "origin.git");
   run(dir, "init", "-q", "--bare", "-b", "main", bare);
   for (const c of ["work", "other"]) {
@@ -153,6 +159,25 @@ describe("sweepStale", { timeout: 60_000 }, () => {
     // and the config really would have pruned it: a bare fetch drops the ref
     run(work, "fetch", "origin");
     expect(remoteRefs()).not.toContain("origin/fix/7-g");
+  });
+
+  it("ignores the developer's global and system git config", () => {
+    // A hostile ambient config: a plain `git fetch` would prune the stale ref if it reached git.
+    // The helper must override it; a git call that bypassed `run` would not be covered here.
+    const hostile = path.join(dir, "hostile.gitconfig");
+    fs.writeFileSync(hostile, "[fetch]\n\tprune = true\n");
+    const saved = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = hostile;
+    try {
+      const work = path.join(dir, "work");
+      expect(run(work, "config", "--list")).not.toContain("fetch.prune");
+      pushedBranch("fix/12-l", { squash: true });
+      run(work, "fetch", "origin"); // would drop the stale ref if the global config reached it
+      expect(remoteRefs()).toContain("origin/fix/12-l");
+    } finally {
+      if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = saved;
+    }
   });
 
   it("finds a renamed local branch through its upstream and deletes it", () => {
