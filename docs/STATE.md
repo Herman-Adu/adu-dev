@@ -4,10 +4,9 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-11-30 (factory spine installed in adu-dev (#58) and re-pinned
-at the agents mechanism (#61); home repo `adu-dev-home` created;
-`factory-sandbox` renamed `factory-fixture`; Phase 2 job 2, the intake agent, is
-next and is to be designed with the owner before it is written)
+Last updated: 2026-12-01 (intake agent design questions 2 to 5 settled with the
+owner and recorded in `DESIGN.md`; adu-factory #9, #21, #22, #23 merged; the
+intake agent itself is next, as adu-factory#31 and #32)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -74,35 +73,39 @@ questions, to settle with the owner in this order:
    `claude -p --agent` process per judgment agent): see *Intake input* and
    *Launch* in `DESIGN.md` *Phase 2 decisions*, and the evidence in
    `docs/research/intake-agent-input-and-launch.md`.
-2. **Output.** The schema passed to `--json-schema` (`verdict` `PROCEED`,
-   `NEEDS-INFO` or `REJECT`; `risk`; the confirmed `surface`; any narrowed
-   scope; the questions to post; `injection_suspected`), with `StructuredOutput`
-   admitted to the read-only allowlist. The spine fails closed: `success` plus
-   `is_error` false plus a `structured_output` that passes Zod, else record
-   nothing. Settled: a flagged injection means REJECT (`DESIGN.md`, *Intake
-   input*). Open: the exact schema fields.
-3. **The risk rubric.** What makes a change low, medium or high (the `security`
-   and `strapi-schema` surfaces especially) and when it may narrow scope.
-4. **Tests.** Fixture issues, prompt-injection ones included, run against the
-   real agent.
-5. **Launch flags.** Proposed from the probes, to confirm: `--restricted
-   --strict-mcp-config --agent <name> --agents <file> --add-dir <job folder>
-   --permission-prompts none --max-turns N --max-budget-usd X --json-schema`.
-   Not `--bare` (it ignores the `setup-token` token). Still unverified: calling
-   a `--agents` agent through the Agent tool (no longer needed).
+2. ~~**Output.**~~ **Settled 2026-12-01** (second review pass corrected eight
+   points): schema, spine rules, `REJECT` scope, narrowing superseded. See
+   *Intake output* in `DESIGN.md` *Phase 2 decisions*.
+3. ~~**The risk rubric.**~~ **Settled 2026-12-01**: three levels, `riskFloor` in
+   config, `max(agent, floor)`; needs a config `schemaVersion` bump.
+4. ~~**Tests.**~~ **Settled 2026-12-01**: spine tests with no model in CI, a live
+   fixture suite on demand; the hostile-fixture bar gates only after a baseline.
+5. ~~**Launch flags.**~~ **Settled 2026-12-01**: the flag set lives in
+   `DESIGN.md` (*Intake output*, *Launch*), not copied here; the caps are to be
+   re-set from measured runs and their enforcement is unknown.
 
-Template follow-ups from the research (adu-factory issues, not yet filed):
-admit `StructuredOutput` in the read-only allowlist; read comments and
-`parent_issue_url` in `getIssue`; check the Claude Code version at install.
+Template follow-ups from the research are done: `StructuredOutput` admitted to
+the read-only allowlist, comments and `parent_issue_url` read in `getIssue`, the
+Claude Code version checked. adu-factory#28 is filed (posting the outcome).
+Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
+`89bf57e`.
 
-Then: fix **adu-factory#9** (`init` and `intake` overwrite an existing job; now
-also what recovers a false REJECT, so it is the first of these)
-before any real agent runs unattended; fix **adu-factory#18** (the install
+**Follow-up work, with its issue** (nothing here depends on memory):
+
+- Spine rules and schema: adu-factory#31.
+- The agent, fixtures and the suite: adu-factory#32.
+- Cap enforcement probe: adu-factory#33.
+- Posting the outcome: adu-factory#28.
+- `job reopen`: adu-factory#29. Decided: human-only, not a stage edge.
+- Launcher refuses a missing or old `claude`: adu-factory#30. Decided: install
+  warns, launch refuses.
+- Owner's own action: run `claude setup-token` before **2026-12-08** (observed
+  expiry 21:17 UTC).
+
+Then: fix **adu-factory#18** (the install
 overwrites an existing `conventions.yml`, so adu-dev restores its own with
 `git checkout .github/workflows/conventions.yml` after every install, and the
-copy is not all-or-nothing); run `claude setup-token` for unattended
-jobs (the CLI warned the current sign-in ends between 5 and 8 December 2026);
-align adu-dev's settings with the home repo's baseline and decide the Notum
+copy is not all-or-nothing); align adu-dev's settings with the home repo's baseline and decide the Notum
 testbed's profile; and move `DESIGN.md` and the shared standards into the home
 repo in their own PR.
 
