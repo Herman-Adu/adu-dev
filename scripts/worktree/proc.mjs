@@ -79,9 +79,24 @@ export function mentionsDir(cmd, dir, fold = foldsCase) {
   for (let at = c.indexOf(d); at >= 0; at = c.indexOf(d, at + 1)) {
     const before = c[at - 1];
     const after = c[at + d.length];
-    if ((before === undefined || /[\s"'=]/.test(before)) && (after === undefined || /[\s"'/]/.test(after))) return true;
+    if (!((before === undefined || /[\s"'=]/.test(before)) && (after === undefined || /[\s"'/]/.test(after)))) continue;
+    // Whitespace inside an open quote means the path goes on (`"<dir> other/x"`): ambiguous, so refuse.
+    if (after !== undefined && /\s/.test(after) && insideQuote(c, at + d.length)) continue;
+    return true;
   }
   return false;
+}
+
+/** True when index `upto` of `s` falls inside a quoted argument. A stray apostrophe flips this
+ * the wrong way, which only ever refuses a kill. */
+function insideQuote(s, upto) {
+  let quote = null;
+  for (let i = 0; i < upto; i += 1) {
+    if (quote) {
+      if (s[i] === quote) quote = null;
+    } else if (s[i] === '"' || s[i] === "'") quote = s[i];
+  }
+  return quote !== null;
 }
 
 /** `pid` and everything beneath it (a spawned `npm run dev` has the real server as a child). */
@@ -180,15 +195,22 @@ export async function waitPortFree(port, timeoutMs = 10000, intervalMs = 250) {
   }
 }
 
+/** Pids listening on `port` that belong to `dir` now. Capture these before killing the launcher:
+ * a listener whose own command line lacks the path loses its path-bearing ancestor with it. */
+export function ownedListeners(port, dir, deps) {
+  return holdersOf(port, deps).filter((h) => h.chain.some((c) => mentionsDir(c.cmd, dir))).map((h) => h.pid);
+}
+
 /**
  * Free `port` of whatever belongs to the worktree `dir`. Kills a listener only when it, or an
- * ancestor, has `dir` in its command line; anything else is returned as `foreign` and left alone.
+ * ancestor, has `dir` in its command line, or it is in `also` (captured as owned before its
+ * launcher died); anything else is returned as `foreign` and left alone.
  * Returns { killed: pids, foreign: holders, free: boolean }.
  */
-export async function freePort(port, dir, { timeoutMs = 10000, kill = killTree, ...deps } = {}) {
+export async function freePort(port, dir, { timeoutMs = 10000, kill = killTree, also = [], ...deps } = {}) {
   const killed = [];
   for (const h of holdersOf(port, deps)) {
-    if (!h.chain.some((c) => mentionsDir(c.cmd, dir))) continue;
+    if (!also.includes(h.pid) && !h.chain.some((c) => mentionsDir(c.cmd, dir))) continue;
     kill(h.pid);
     killed.push(h.pid);
   }
