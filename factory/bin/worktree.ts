@@ -17,7 +17,7 @@ import { loadWorktreeConfig, mainRoot } from "../src/store.ts";
 import type { WorktreeConfig } from "../src/schemas.ts";
 import {
   branchFromIssue, freePort, holdersOf, isAlive, isInside, isPortFree, isValidBranch, killTree, nestingProblem,
-  ownerOf, parseWorktrees, probe, waitPortFree, worktreeDir,
+  ownerOf, ownsPid, parseWorktrees, probe, waitPortFree, worktreeDir,
 } from "../src/worktree.ts";
 
 const git = (args: string[], cwd: string) =>
@@ -115,8 +115,12 @@ async function dev(action: string | undefined, dirArg: string | undefined, ...fl
   }
 
   if (action === "stop") {
-    const hadPid = Boolean(mine && isAlive(mine.pid));
+    // A recorded pid may have been recycled by an unrelated process: kill it only while it, or
+    // a child, still carries this worktree's path. The port scan below catches the rest.
+    const recorded = mine !== null && isAlive(mine.pid);
+    const hadPid = mine !== null && recorded && ownsPid(mine.pid, dir);
     if (mine && hadPid) killTree(mine.pid);
+    else if (mine && recorded) console.error(`worktree: pid ${mine.pid} in the pid file is not this worktree's server any more; not killed`);
     fs.rmSync(pidFile, { force: true });
     // The pid file is only a hint: a hand-started or orphaned server has none. Find whoever
     // listens and kill it only when its command line names this worktree.

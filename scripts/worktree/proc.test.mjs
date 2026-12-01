@@ -5,14 +5,41 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { chainOf, freePort, isPortFree, listenersOn, mentionsDir, ownerOf, parseListeners, waitPortFree } from "./proc.mjs";
+import { chainOf, descendantsOf, freePort, isPortFree, listenersOn, mentionsDir, ownerOf, ownsPid, parseListeners, waitPortFree } from "./proc.mjs";
 
 describe("mentionsDir", () => {
-  it("matches a whole path, either slash, any case", () => {
-    expect(mentionsDir('node "C:\\W\\Fix-82\\node_modules\\next" dev', "c:/w/fix-82")).toBe(true);
+  it("matches a whole path, either slash", () => {
+    expect(mentionsDir(String.raw`node "C:\W\fix-82\node_modules\next" dev`, "C:/W/fix-82", true)).toBe(true);
+    expect(mentionsDir("node --cwd=/home/a/fix-82", "/home/a/fix-82", false)).toBe(true);
   });
   it("does not match a longer sibling name", () => {
-    expect(mentionsDir("node C:/w/fix-82-b/x", "C:/w/fix-82")).toBe(false);
+    expect(mentionsDir("node C:/w/fix-82-b/x", "C:/w/fix-82", true)).toBe(false);
+    expect(mentionsDir("node /h/fix-82+other/x", "/h/fix-82", false)).toBe(false);
+  });
+  it("does not match a path that merely ends with the worktree's path", () => {
+    expect(mentionsDir("node /backup/home/adu/worktrees/fix-82/node_modules/next", "/home/adu/worktrees/fix-82", false)).toBe(false);
+  });
+  it("folds case only where the filesystem does", () => {
+    expect(mentionsDir("node C:/W/FIX-82/x", "c:/w/fix-82", true)).toBe(true);
+    expect(mentionsDir("node /H/fix-82/x", "/h/fix-82", false)).toBe(false);
+  });
+});
+
+describe("ownsPid", () => {
+  const table = new Map([
+    [10, { ppid: 1, cmd: "cmd.exe /c npm run dev" }],
+    [11, { ppid: 10, cmd: "node C:/w/a/node_modules/next/dist/bin/next dev" }],
+    [20, { ppid: 1, cmd: "someone-elses-editor" }],
+  ]);
+  it("walks down to the children", () => {
+    expect(descendantsOf(10, table)).toEqual([10, 11]);
+    expect(ownsPid(10, "C:/w/a", table)).toBe(true);
+  });
+  it("refuses a recycled pid that belongs to another program", () => {
+    expect(ownsPid(20, "C:/w/a", table)).toBe(false);
+  });
+  it("refuses when the process table could not be read", () => {
+    expect(ownsPid(10, "C:/w/a", new Map())).toBe(false);
   });
 });
 

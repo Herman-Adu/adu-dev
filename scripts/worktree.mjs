@@ -16,7 +16,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { freePort, holdersOf, isAlive, isPortFree, killTree, ownerOf, probe, waitPortFree } from "./worktree/proc.mjs";
+import { freePort, holdersOf, isAlive, isPortFree, killTree, ownerOf, ownsPid, probe, waitPortFree } from "./worktree/proc.mjs";
 import { copilotReviewVerdict } from "./worktree/gate.mjs";
 import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
@@ -122,8 +122,12 @@ async function dev(action, dirArg, ...flags) {
   }
 
   if (action === "stop") {
-    const hadPid = Boolean(mine && isAlive(mine.pid));
+    // A recorded pid may have been recycled by an unrelated process: kill it only while it, or
+    // a child, still carries this worktree's path. The port scan below catches the rest.
+    const recorded = Boolean(mine && isAlive(mine.pid));
+    const hadPid = recorded && ownsPid(mine.pid, dir);
     if (hadPid) killTree(mine.pid);
+    else if (recorded) console.error(`worktree: pid ${mine.pid} in the pid file is not this worktree's server any more; not killed`);
     fs.rmSync(pidFile, { force: true });
     // The pid file is only a hint: a hand-started or orphaned server has none. Find whoever
     // listens and kill it only when its command line names this worktree.

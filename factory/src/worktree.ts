@@ -105,16 +105,44 @@ type Chain = { pid: number; cmd: string }[];
 export type Holder = { pid: number; cmd: string; chain: Chain };
 type PortDeps = { table?: ProcTable; listeners?: number[] };
 
-const normPath = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+// Windows and macOS compare paths without case; Linux does. Folding case on Linux would let
+// `/Home/x` authorise a kill of `/home/x`.
+const foldsCase = process.platform === "win32" || process.platform === "darwin";
+const normPath = (p: string, fold: boolean) => {
+  const q = p.replace(/\\/g, "/");
+  return fold ? q.toLowerCase() : q;
+};
 
-/** True when `cmd` names `dir` as a whole path, so `fix-8` never matches `fix-82-x`. */
-export function mentionsDir(cmd: string, dir: string): boolean {
-  const c = normPath(cmd);
-  const d = normPath(dir).replace(/\/+$/, "");
+/**
+ * True when `cmd` names `dir` as a complete path: the match starts at an argument boundary
+ * (start, whitespace, quote, `=`) and ends at one (end, `/`, whitespace, quote). So neither
+ * `/backup/<dir>` nor `<dir>+other` nor `<dir>-b` counts. It authorises killing, so it is strict.
+ */
+export function mentionsDir(cmd: string, dir: string, fold = foldsCase): boolean {
+  const c = normPath(cmd, fold);
+  const d = normPath(dir, fold).replace(/\/+$/, "");
+  if (!d) return false;
   for (let at = c.indexOf(d); at >= 0; at = c.indexOf(d, at + 1)) {
-    if (!/[a-z0-9_.-]/.test(c[at + d.length] ?? "")) return true;
+    const before = c[at - 1];
+    const after = c[at + d.length];
+    if ((before === undefined || /[\s"'=]/.test(before)) && (after === undefined || /[\s"'/]/.test(after))) return true;
   }
   return false;
+}
+
+/** `pid` and everything beneath it (a spawned `npm run dev` has the real server as a child). */
+export function descendantsOf(pid: number, table: ProcTable): number[] {
+  const out = [pid];
+  for (let i = 0; i < out.length; i += 1) {
+    for (const [p, v] of table) if (v.ppid === out[i] && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+/** True when `pid`, or a process beneath it, has `dir` in its command line: the recorded pid is
+ * still this worktree's server and not a recycled number. An unreadable table says no. */
+export function ownsPid(pid: number, dir: string, table: ProcTable = processTable()): boolean {
+  return table.has(pid) && descendantsOf(pid, table).some((p) => mentionsDir(table.get(p)?.cmd ?? "", dir));
 }
 
 /** Pids in LISTEN state on `port`, from `netstat -ano` output. */
