@@ -191,13 +191,12 @@ the **pushed** head. Verify only counts for what the PR contains:
 - Before reporting, confirm the verified worktree's `HEAD` equals the PR head
   SHA and `git status --porcelain` is empty.
 
-Print the rest of the chain as a paste-ready block with the real values, the
-worktree path included:
-
-```
-/verify <worktree path>
-/finish-work <issue n>   (from the main checkout)
-```
+Then print the rung block (`docs/agents/rungs.md`) as the last thing in the
+message. The nested verify ticks its own `verify` rung on a complete pass. Tick
+`resolve-review-suggestions` with `(no threads | <n> resolved)` only when no
+thread is left open; if any Not relevant or Needs user thread remains, leave it
+unticked, name the blocker, and keep it as the `← next:` rung, because
+`finish-work` refuses unresolved threads. With both ticked, `← next: finish-work`.
 
 A green verify on a matching head plus a clean PR means the PR is ready for the
 user to merge. `/finish-work` stays user-invoked.

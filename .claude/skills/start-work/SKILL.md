@@ -59,11 +59,11 @@ Base:     origin/<base>
 Worktree: <absolute path>
 Issue:    #<n> <title>
 Servers:  <dev verdict>
-Next:     /implement <n> in <absolute path>
 ```
 
-Fill `Next:` completely, real number and real path, copy-paste ready. An
-`/implement` without its path works silently in the main checkout.
+Then print the rung block (`docs/agents/rungs.md`) as the last thing in the
+message: `start-work` ticked, `← next: implement`, real number and real path. An
+`implement` without its path works silently in the main checkout.
 
 Do not implement, and do not push: `make-pr` pushes. Never delete or reset an
 existing worktree: teardown belongs to `finish-work`.

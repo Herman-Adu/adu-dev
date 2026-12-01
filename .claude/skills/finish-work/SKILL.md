@@ -109,3 +109,6 @@ Worktree:  removed <path>
 Branches:  local <deleted|kept: why>, remote <gone|present>
 Deploy:    Vercel <success|pending|failed>
 ```
+
+Then close the chain as `docs/agents/rungs.md` says: no block, but offer the
+next issue and print its `start-work #<n>` rung, real number filled in.

@@ -72,10 +72,9 @@ PR:      <url>
 Branch:  <branch> -> main
 Commits: <n>
 Issue:   #<n> <title>
-Next (paste as is, real values filled in):
-  /resolve-review-suggestions <pr> in <worktree path>
-  /verify <worktree path>
-  /finish-work <n>   (from the main checkout)
 ```
+
+Then print the rung block (`docs/agents/rungs.md`) as the last thing in the
+message: `make-pr` ticked with `(PR #<pr>)`, `← next: resolve-review-suggestions`.
 
 Never push to `main`. Never force. If a hook fails twice, stop and report.

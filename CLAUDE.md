@@ -157,6 +157,12 @@ One issue, one worktree, one PR. The stations are user-invoked, in order:
 from the main checkout, never from inside the worktree it removes. Mechanics
 are `scripts/worktree.mjs`; `npm run verify` is the app-level gate.
 
+**Every station ends with the rung block** (`docs/agents/rungs.md`): each station
+runs in its own terminal and the user never returns to a finished one, so the
+last thing in the final message is the full block, finished rungs ticked and
+the next one marked. `/implement` is vendored and cannot carry this itself, so
+this rule is what covers it, including after its code-review fixes.
+
 ### House review
 
 `/house-review` — runnable probes for the rules above that break silently.
