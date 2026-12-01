@@ -80,10 +80,9 @@ questions, to settle with the owner in this order:
    config, `max(agent, floor)`; needs a config `schemaVersion` bump.
 4. ~~**Tests.**~~ **Settled 2026-12-01**: spine tests with no model in CI, a live
    fixture suite on demand; the hostile-fixture bar gates only after a baseline.
-5. ~~**Launch flags.**~~ **Settled 2026-12-01**: `--restricted
-   --strict-mcp-config --agent --agents --add-dir --permission-prompts none
-   --no-session-persistence --json-schema --max-turns 8 --max-budget-usd 0.50`;
-   caps to be re-set from measured runs, enforcement unknown.
+5. ~~**Launch flags.**~~ **Settled 2026-12-01**: the flag set lives in
+   `DESIGN.md` (*Intake output*, *Launch*), not copied here; the caps are to be
+   re-set from measured runs and their enforcement is unknown.
 
 Template follow-ups from the research are done: `StructuredOutput` admitted to
 the read-only allowlist, comments and `parent_issue_url` read in `getIssue`, the
@@ -106,9 +105,7 @@ Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
 Then: fix **adu-factory#18** (the install
 overwrites an existing `conventions.yml`, so adu-dev restores its own with
 `git checkout .github/workflows/conventions.yml` after every install, and the
-copy is not all-or-nothing); run `claude setup-token` for unattended
-jobs (the CLI warned the current sign-in ends between 5 and 8 December 2026);
-align adu-dev's settings with the home repo's baseline and decide the Notum
+copy is not all-or-nothing); align adu-dev's settings with the home repo's baseline and decide the Notum
 testbed's profile; and move `DESIGN.md` and the shared standards into the home
 repo in their own PR.
 

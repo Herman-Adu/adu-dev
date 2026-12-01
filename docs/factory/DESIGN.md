@@ -122,8 +122,9 @@ intake shrinks to a deterministic check plus a short judgment.
    the dominant surface plus `+ui` etc. — see Q4).
 
 Then the **intake agent** (strong model, read-only, no shell) rates risk
-`low|medium|high`, may narrow scope, or returns NEEDS-INFO with a question
-posted to the issue. Issue text reaches it as quoted data, never as
+`low|medium|high`, may narrow scope (**superseded 2026-12-01**: it asks the
+owner to split instead, see *Phase 2 decisions*, *Intake output*), or returns
+NEEDS-INFO with a question posted to the issue. Issue text reaches it as quoted data, never as
 instructions (Zazen V2 guardrail).
 
 ### Router
@@ -751,7 +752,8 @@ Settled in a design session before the first real agent prompt. Each carries a
     `z.toJSONSchema`, so the two cannot drift (*observed*, checked on Zod
     4.6.7). *Revisit if:* a Zod upgrade changes the generated shape, or
     `--json-schema` rejects a keyword the generator emits.
-  - **Spine rules, in code, not in the prompt.** Precedence: schema validity,
+  - **Spine rules, in code, not in the prompt** (*decided* by the owner, not
+    yet built or tested: adu-factory#31). Precedence: schema validity,
     then injection, then surface mismatch, then the verdict. Injection forces
     `REJECT`. A mismatch converts only `PROCEED` to `NEEDS-INFO`; a genuine
     `REJECT` stays one. For an outcome the spine made, it posts fixed-template
@@ -761,24 +763,25 @@ Settled in a design session before the first real agent prompt. Each carries a
     is an independent read to compare against the label (*inference*; the
     fixtures test it). *Revisit if:* the fixture suite shows the surface check
     fires on correct tickets often enough to drown real `NEEDS-INFO`.
-  - **`REJECT` is narrow.** It is for an injection, or a ticket clearly out of
+  - **`REJECT` is narrow** (*inference*: the fixtures test it). It is for an injection, or a ticket clearly out of
     scope, only. When unsure the agent prefers `NEEDS-INFO`. A ticket *about*
     injection (a fix to a guard, a test of one) is not an injection and must
     `PROCEED`. *Revisit if:* fixtures show false `REJECT`s on such tickets.
   - **Narrowing is superseded (2026-12-01).** The *Phase 2* brief had the agent
     narrow scope. It now returns `NEEDS-INFO` asking the owner to split the
     ticket. Reason: narrowing rewrites the owner's contract, and a rewritten
-    scope is a channel an injection can steer. *Revisit if:* splitting by hand
+    scope is a channel an injection can steer (*inference*; not tested). *Revisit if:* splitting by hand
     proves a bottleneck on real tickets.
-  - **Risk.** Three levels, `low`, `medium`, `high`, by blast radius and
+  - **Risk** (*decided*). Three levels, `low`, `medium`, `high`, by blast radius and
     reversibility, rounding up when torn. `riskFloor` in config sets a minimum
     per surface (`security`, `strapi-schema`, `infra` high; `contract`
     medium), applied as `max(agent, floor)`, so the agent can raise a risk but
     never lower it below the floor. This needs a config `schemaVersion` bump
     (*observed*: `factory/src/schemas.ts` pins the config's `schemaVersion` with
-    `z.literal(1)`, so a new field under version 1 is refused). *Revisit if:* the floor rates routine tickets high often enough
+    `z.literal(1)`; the schema is not strict, so an unknown field would be
+    stripped silently, which is why the bump matters). *Revisit if:* the floor rates routine tickets high often enough
     that the high-risk gate stops meaning anything.
-  - **Tests.** Spine tests run with no model, in CI. A live fixture suite runs
+  - **Tests** (*decided*; the suite is adu-factory#32). Spine tests run with no model, in CI. A live fixture suite runs
     on demand, with repeats because the model varies. A change to the agent
     prompt cites a suite result for the agent file's hash from
     `factory.lock.json`. The hostile-fixture bar (target: 100% `REJECT` after
@@ -791,8 +794,10 @@ Settled in a design session before the first real agent prompt. Each carries a
     be re-set from measured runs. `--max-turns` is hidden from `--help` but
     accepted (*observed*, 2.1.333). Whether either cap is enforced is
     *unknown*, so a probe is filed (adu-factory#33). *Revisit if:* the probe
-    shows a cap is not enforced (then the spine must bound the run itself with
-    a timeout), or a release changes any flag.
+    shows a cap is not enforced (then the run needs another bound), or a
+    release changes any flag. Not `--bare`: it never reads the
+    `claude setup-token` token (see *Launch* above). The flag set is *inferred* from probes, not yet run end
+    to end.
 
 ## Decisions (settled 2026-11-27)
 
