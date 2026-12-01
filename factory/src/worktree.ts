@@ -85,7 +85,13 @@ export function isAlive(pid: number): boolean {
 export function killTree(pid: number): void {
   try {
     if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
-    else process.kill(-pid, "SIGTERM");
+    else {
+      try {
+        process.kill(-pid, "SIGTERM");
+      } catch {
+        process.kill(pid, "SIGTERM"); // not a group leader (an orphan found by port)
+      }
+    }
   } catch {
     /* already gone */
   }

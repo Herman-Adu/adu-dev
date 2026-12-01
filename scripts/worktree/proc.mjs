@@ -46,7 +46,11 @@ export function killTree(pid) {
     if (process.platform === "win32") {
       execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
     } else {
-      process.kill(-pid, "SIGTERM");
+      try {
+        process.kill(-pid, "SIGTERM");
+      } catch {
+        process.kill(pid, "SIGTERM"); // not a group leader (an orphan found by port)
+      }
     }
   } catch {
     /* already gone */
