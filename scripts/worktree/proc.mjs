@@ -52,3 +52,115 @@ export function killTree(pid) {
     /* already gone */
   }
 }
+
+// ---- Freeing a dev-server port (issue #82) ----------------------------------------------
+
+const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
+
+/** True when `cmd` names `dir` as a whole path, so `fix-8` never matches `fix-82-x`. */
+export function mentionsDir(cmd, dir) {
+  const c = norm(cmd);
+  const d = norm(dir).replace(/\/+$/, "");
+  for (let at = c.indexOf(d); at >= 0; at = c.indexOf(d, at + 1)) {
+    if (!/[a-z0-9_.-]/.test(c[at + d.length] ?? "")) return true;
+  }
+  return false;
+}
+
+/** Pids in LISTEN state on `port`, from `netstat -ano` output. */
+export function parseListeners(netstat, port) {
+  const pids = new Set();
+  for (const line of netstat.split(/\r?\n/)) {
+    const f = line.trim().split(/\s+/);
+    if (f.length < 5 || !/^TCP/i.test(f[0]) || !/^LISTEN/i.test(f[3])) continue;
+    if (f[1].endsWith(`:${port}`)) pids.add(Number(f[4]));
+  }
+  return [...pids].filter((n) => n > 0);
+}
+
+/** Map pid -> { ppid, cmd } for every process. Empty when the table cannot be read. */
+export function processTable() {
+  const table = new Map();
+  try {
+    if (process.platform === "win32") {
+      const out = execFileSync(
+        "powershell",
+        ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 },
+      );
+      for (const p of [].concat(JSON.parse(out))) table.set(p.ProcessId, { ppid: p.ParentProcessId, cmd: p.CommandLine ?? "" });
+    } else {
+      const out = execFileSync("ps", ["-eo", "pid=,ppid=,args="], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      for (const line of out.split("\n")) {
+        const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+        if (m) table.set(Number(m[1]), { ppid: Number(m[2]), cmd: m[3] });
+      }
+    }
+  } catch {
+    /* unreadable: callers treat an unknown holder as foreign, which is the safe side */
+  }
+  return table;
+}
+
+/** Pids listening on `port`. */
+export function listenersOn(port) {
+  try {
+    if (process.platform === "win32") {
+      return parseListeners(execFileSync("netstat", ["-ano", "-p", "tcp"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }), port);
+    }
+    const out = execFileSync("lsof", ["-t", `-iTCP:${port}`, "-sTCP:LISTEN"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return out.split("\n").map(Number).filter((n) => n > 0);
+  } catch {
+    return [];
+  }
+}
+
+/** The pid and its ancestors (nearest first, capped), as { pid, cmd }. A server's own
+ * command line often lacks the path (`next-server`), so an ancestor's can identify it. */
+export function chainOf(pid, table, depth = 6) {
+  const chain = [];
+  const seen = new Set();
+  for (let p = pid; p && table.has(p) && !seen.has(p) && chain.length < depth; p = table.get(p).ppid) {
+    seen.add(p);
+    chain.push({ pid: p, cmd: table.get(p).cmd });
+  }
+  return chain;
+}
+
+/** Which of `dirs` a process chain belongs to (the longest match), or null. */
+export function ownerOf(chain, dirs) {
+  const hits = dirs.filter((d) => chain.some((c) => mentionsDir(c.cmd, d)));
+  return hits.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/** Who holds `port`: { pid, cmd, chain } for each listener. */
+export function holdersOf(port, { table = processTable(), listeners = listenersOn(port) } = {}) {
+  return listeners.map((pid) => ({ pid, cmd: table.get(pid)?.cmd ?? "(unknown)", chain: chainOf(pid, table) }));
+}
+
+/** Poll until nothing is bound to `port`, or `timeoutMs` passes. */
+export async function waitPortFree(port, timeoutMs = 10000, intervalMs = 250) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if (await isPortFree(port)) return true;
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
+
+/**
+ * Free `port` of whatever belongs to the worktree `dir`. Kills a listener only when it, or an
+ * ancestor, has `dir` in its command line; anything else is returned as `foreign` and left alone.
+ * Returns { killed: pids, foreign: holders, free: boolean }.
+ */
+export async function freePort(port, dir, { timeoutMs = 10000, kill = killTree, ...deps } = {}) {
+  const killed = [];
+  for (const h of holdersOf(port, deps)) {
+    if (!h.chain.some((c) => mentionsDir(c.cmd, dir))) continue;
+    kill(h.pid);
+    killed.push(h.pid);
+  }
+  const free = await waitPortFree(port, timeoutMs);
+  const foreign = free ? [] : holdersOf(port, deps);
+  return { killed, foreign, free };
+}

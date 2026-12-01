@@ -6,6 +6,7 @@
 //   node scripts/worktree.mjs create <branch> [base]     last stdout line = absolute path
 //   node scripts/worktree.mjs dev start|stop <worktree> [--port N]
 //   node scripts/worktree.mjs cleanup <branch>
+//   node scripts/worktree.mjs port                          exit 0 free, 3 held (names the holder)
 //   node scripts/worktree.mjs gate <pr> [head-sha]       exit 0 only if Copilot reviewed the head
 //
 // Worktrees are cut from origin/<base>, live in <repo-parent>/worktrees/, and are
@@ -15,7 +16,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
+import { freePort, holdersOf, isAlive, isPortFree, killTree, ownerOf, probe, waitPortFree } from "./worktree/proc.mjs";
 import { copilotReviewVerdict } from "./worktree/gate.mjs";
 import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
@@ -121,9 +122,19 @@ async function dev(action, dirArg, ...flags) {
   }
 
   if (action === "stop") {
-    if (mine && isAlive(mine.pid)) killTree(mine.pid);
+    const hadPid = Boolean(mine && isAlive(mine.pid));
+    if (hadPid) killTree(mine.pid);
     fs.rmSync(pidFile, { force: true });
-    console.error(`worktree: dev server stopped for ${dir}`);
+    // The pid file is only a hint: a hand-started or orphaned server has none. Find whoever
+    // listens and kill it only when its command line names this worktree.
+    const r = await freePort(s.port, dir);
+    if (!r.free) {
+      for (const h of r.foreign) console.error(`worktree: :${s.port} still held by pid ${h.pid}, not this worktree's, left running: ${h.cmd}`);
+      if (r.killed.length) throw new Exit(1); // ours, and it would not die: the dir stays locked
+      return;
+    }
+    const what = hadPid || r.killed.length ? "stopped" : "nothing was running";
+    console.error(`worktree: dev server for ${dir}: ${what}; :${s.port} is free`);
     return;
   }
   if (action !== "start") die("usage: dev start|stop <worktree>", 2);
@@ -139,7 +150,8 @@ async function dev(action, dirArg, ...flags) {
   }
   // Occupied means bound, whatever it answers: a 404 or 500 still owns the port.
   if (!ours && !(await isPortFree(s.port))) {
-    console.error(`worktree: port ${s.port} is in use by another process. Stop it, or pass --port N`);
+    console.error(`worktree: port ${s.port} is in use. Stop it, or pass --port N`);
+    reportHolders(s.port, canonicalRoot());
     throw new Exit(3);
   }
 
@@ -162,6 +174,27 @@ async function dev(action, dirArg, ...flags) {
   }
   console.error(`worktree: started but not answering ${s.expect} on :${s.port}; see ${path.join(dir, LOG_FILE)}`);
   throw new Exit(1);
+}
+
+/** Name who holds a port: pid, command line, and the worktree or checkout it belongs to. */
+function reportHolders(port, root) {
+  const dirs = listTrees(root).map((t) => t.path);
+  const held = holdersOf(port);
+  if (!held.length) console.error(`worktree:   holder unknown (could not read the process table)`);
+  for (const h of held) {
+    const owner = ownerOf(h.chain, dirs);
+    console.error(`worktree:   pid ${h.pid}: ${h.cmd}`);
+    console.error(`worktree:   belongs to ${owner ? `worktree/checkout ${owner}` : "no known worktree or checkout"}`);
+  }
+}
+
+/** Exit 0 when the configured dev port is free, 3 when held. Used to end finish-work. */
+async function portStatus() {
+  const { devServer } = loadConfig(canonicalRoot());
+  if (await waitPortFree(devServer.port, 5000)) return console.log(`port ${devServer.port} is free`);
+  console.error(`worktree: port ${devServer.port} is held`);
+  reportHolders(devServer.port, canonicalRoot());
+  throw new Exit(3);
 }
 
 async function cleanup(branch) {
@@ -266,8 +299,9 @@ try {
   else if (cmd === "create") create(...rest);
   else if (cmd === "dev") await dev(...rest);
   else if (cmd === "cleanup") await cleanup(...rest);
+  else if (cmd === "port") await portStatus();
   else if (cmd === "gate") gate(...rest);
-  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | gate <pr> [head-sha]", 2);
+  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | port | gate <pr> [head-sha]", 2);
 } catch (e) {
   if (e instanceof Exit) process.exitCode = e.code;
   else {
