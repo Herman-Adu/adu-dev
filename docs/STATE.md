@@ -363,8 +363,9 @@ merge commit passes as `ok (waived)`. Reasoning and the waiver's conditions:
 
 **The rung block** (#77, PR #79). Every station ends by printing the full
 `Rungs for Issue <n>` block, finished rungs ticked and the next one marked, so
-the next station can be pasted into a new terminal. The format lives in
-`docs/agents/rungs.md`. `verify` has its own rung, and `resolve-review-suggestions`
+the next station can be pasted into a new terminal. The exception is
+`/finish-work`: it prints no block, and offers the next issue with its
+`start-work #<n>` rung instead. The format lives in `docs/agents/rungs.md`. `verify` has its own rung, and `resolve-review-suggestions`
 ticks only when no thread is left open.
 
 `docs/agents/*.md` configures the mattpocock engineering skills. The GitHub
