@@ -28,7 +28,7 @@ describe("parsePruneDryRun", () => {
 let dir;
 let emptyConfig;
 // Every git call here runs with the developer's global and system config shut out, so the
-// suite's result cannot depend on whoever runs it (fetch.prune, identity, hooks, ...).
+// suite's result cannot depend on whoever runs it. Exercised below for fetch.prune only.
 const isolatedEnv = () => ({ ...process.env, GIT_CONFIG_GLOBAL: emptyConfig, GIT_CONFIG_NOSYSTEM: "1" });
 const run = (cwd, ...args) =>
   execFileSync("git", args, { cwd, encoding: "utf8", env: isolatedEnv(), stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -162,7 +162,8 @@ describe("sweepStale", { timeout: 60_000 }, () => {
   });
 
   it("ignores the developer's global and system git config", () => {
-    // A hostile global config: a plain `git fetch` would prune, and a bare commit would fail on identity.
+    // A hostile ambient config: a plain `git fetch` would prune the stale ref if it reached git.
+    // The helper must override it; a git call that bypassed `run` would not be covered here.
     const hostile = path.join(dir, "hostile.gitconfig");
     fs.writeFileSync(hostile, "[fetch]\n\tprune = true\n");
     const saved = process.env.GIT_CONFIG_GLOBAL;
