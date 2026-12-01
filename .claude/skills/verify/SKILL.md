@@ -39,8 +39,9 @@ output: <the failing lines, quoted>
 
 After the report, print the rung block (`docs/agents/rungs.md`) as the last
 thing in the message, with the `← next:` header on the first unticked rung
-(`make-pr`, `resolve-review-suggestions` or `finish-work`). `verify` is a check,
-not a rung, so it ticks nothing.
+(`make-pr`, `resolve-review-suggestions` or `finish-work`). On a complete pass,
+tick the `verify` rung with `(pass on <short sha>)`; on a fail leave it
+unticked, name the failing step, and keep `verify` as the `← next:` rung.
 
 Report the failing step and quote its output. Never claim a pass on a partial
 run, and never skip a step to get green. Fix and re-run; if the fix is outside
