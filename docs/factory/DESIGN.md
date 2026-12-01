@@ -255,8 +255,10 @@ broke it.
   `ok (waived)` when its first parent carries a Copilot review and every other
   parent is already on the base branch (`compare base...parent` is `behind` or
   `identical`). This is the `update-branch` merge commit Copilot never
-  re-reviews. A one-parent head never qualifies. Not checked: that the merge
-  carries no conflict-resolution edits.
+  re-reviews. A one-parent head never qualifies. The merge must also be
+  clean: its tree has to equal `git merge-tree --write-tree <parent1> <parent2>`,
+  so conflict-resolution edits, extra files, or any git failure refuse the
+  waiver. Only two-parent merges qualify.
 - **Other repos sharing the ruleset:** adu-factory, factory-fixture and
   adu-dev-home have no merge station today (observed 2026-12-01: no
   `.claude/skills`, and no merge script in `scripts/`), so there is nothing to

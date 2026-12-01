@@ -241,7 +241,19 @@ function gate(pr, sha) {
   const headParents = gh([`repos/{owner}/{repo}/commits/${head}`]).parents.map((p) => p.sha);
   // A parent is already on the base when base...parent is "behind" or "identical".
   const onBase = (parent) => ["behind", "identical"].includes(gh([`repos/{owner}/{repo}/compare/${prData.base.ref}...${parent}`]).status);
-  const mergesOnlyBase = headParents.length > 1 && headParents.slice(1).every(onBase);
+  // Ancestry alone does not prove the merge is clean: it must also equal what git
+  // produces merging the parents itself, so conflict edits or extra files refuse.
+  const isCleanMerge = () => {
+    try {
+      const run = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+      run(["fetch", "--quiet", "origin", `refs/pull/${pr}/head`]);
+      const merged = run(["merge-tree", "--write-tree", "--no-messages", headParents[0], headParents[1]]).split("\n")[0];
+      return headParents.length === 2 && merged === run(["rev-parse", `${head}^{tree}`]);
+    } catch {
+      return false; // a conflict (merge-tree exits 1) or any git failure: no waiver
+    }
+  };
+  const mergesOnlyBase = headParents.length > 1 && headParents.slice(1).every(onBase) && isCleanMerge();
   const v = copilotReviewVerdict({ reviews, head, expectedHead: sha, headParents, mergesOnlyBase });
   console.log(`${v.ok ? "ok" : "refuse"}${v.waived ? " (waived)" : ""}: ${v.reason}`);
   if (!v.ok) throw new Exit(3);
