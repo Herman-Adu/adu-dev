@@ -6,7 +6,7 @@
 //   node scripts/worktree.mjs create <branch> [base]     last stdout line = absolute path
 //   node scripts/worktree.mjs dev start|stop <worktree> [--port N]
 //   node scripts/worktree.mjs cleanup <branch>
-//   node scripts/worktree.mjs gate <pr>                  exit 0 only if Copilot reviewed the head
+//   node scripts/worktree.mjs gate <pr> [head-sha]       exit 0 only if Copilot reviewed the head
 //
 // Worktrees are cut from origin/<base>, live in <repo-parent>/worktrees/, and are
 // never nested. Cleanup refuses to run from inside the tree it removes.
@@ -229,19 +229,20 @@ function deleteBranch(root, branch) {
   fetchWithoutPruning({ git: (args) => git(args, root), remote: "origin" });
 }
 
-/** Exit 0 only when Copilot has reviewed the PR's current head (or the update-branch waiver holds). */
-function gate(pr) {
-  if (!/^[0-9]+$/.test(pr ?? "")) die("usage: gate <pr-number>", 2);
+/** Exit 0 only when Copilot has reviewed the PR head, or the update-branch waiver holds. [sha] pins the head the caller cleared. */
+function gate(pr, sha) {
+  if (!/^[0-9]+$/.test(pr ?? "") || (sha !== undefined && !/^[0-9a-f]{7,40}$/.test(sha))) die("usage: gate <pr-number> [head-sha]", 2);
   const cwd = canonicalRoot();
-  const api = (p, ...a) => JSON.parse(execFileSync("gh", ["api", ...a, p], { encoding: "utf8", cwd, maxBuffer: 64 * 1024 * 1024 }));
-  const head = api(`repos/{owner}/{repo}/pulls/${pr}`).head.sha;
-  // --slurp: one array of pages, so a long review history cannot hide the head's review.
-  const reviews = JSON.parse(execFileSync(
-    "gh", ["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${pr}/reviews?per_page=100`],
-    { encoding: "utf8", cwd, maxBuffer: 64 * 1024 * 1024 },
-  )).flat();
-  const headParents = api(`repos/{owner}/{repo}/commits/${head}`).parents.map((p) => p.sha);
-  const v = copilotReviewVerdict({ reviews, head, headParents });
+  const gh = (args) => JSON.parse(execFileSync("gh", ["api", ...args], { encoding: "utf8", cwd, maxBuffer: 64 * 1024 * 1024 }));
+  const prData = gh([`repos/{owner}/{repo}/pulls/${pr}`]);
+  const head = prData.head.sha;
+  // --slurp: one array of pages, so a long review history cannot hide the head review.
+  const reviews = gh(["--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${pr}/reviews?per_page=100`]).flat();
+  const headParents = gh([`repos/{owner}/{repo}/commits/${head}`]).parents.map((p) => p.sha);
+  // A parent is already on the base when base...parent is "behind" or "identical".
+  const onBase = (parent) => ["behind", "identical"].includes(gh([`repos/{owner}/{repo}/compare/${prData.base.ref}...${parent}`]).status);
+  const mergesOnlyBase = headParents.length > 1 && headParents.slice(1).every(onBase);
+  const v = copilotReviewVerdict({ reviews, head, expectedHead: sha, headParents, mergesOnlyBase });
   console.log(`${v.ok ? "ok" : "refuse"}${v.waived ? " (waived)" : ""}: ${v.reason}`);
   if (!v.ok) throw new Exit(3);
 }
@@ -254,7 +255,7 @@ try {
   else if (cmd === "dev") await dev(...rest);
   else if (cmd === "cleanup") await cleanup(...rest);
   else if (cmd === "gate") gate(...rest);
-  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | gate <pr>", 2);
+  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | gate <pr> [head-sha]", 2);
 } catch (e) {
   if (e instanceof Exit) process.exitCode = e.code;
   else {

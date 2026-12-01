@@ -34,21 +34,55 @@ describe("copilotReviewVerdict", () => {
     expect(copilotReviewVerdict({ reviews: [review(HEAD)], head: "" }).ok).toBe(false);
   });
 
+  it("ignores dismissed reviews", () => {
+    expect(copilotReviewVerdict({ reviews: [review(HEAD, COPILOT, "DISMISSED")], head: HEAD }).ok).toBe(false);
+  });
+
+  it("counts a CHANGES_REQUESTED review: the head was reviewed, threads are a separate gate", () => {
+    expect(copilotReviewVerdict({ reviews: [review(HEAD, COPILOT, "CHANGES_REQUESTED")], head: HEAD }).ok).toBe(true);
+  });
+
+  describe("pinned head", () => {
+    it("refuses when the head moved since the sha the caller cleared", () => {
+      const v = copilotReviewVerdict({ reviews: [review(HEAD)], head: HEAD, expectedHead: "other" });
+      expect(v.ok).toBe(false);
+      expect(v.reason).toMatch(/moved/);
+    });
+
+    it("passes when the pinned sha matches", () => {
+      expect(copilotReviewVerdict({ reviews: [review(HEAD)], head: HEAD, expectedHead: HEAD }).ok).toBe(true);
+    });
+  });
+
   describe("update-branch waiver", () => {
+    const merge = { headParents: ["prev", "mainTip"], mergesOnlyBase: true };
+
     it("waives a head that only merges main, when its first parent was reviewed", () => {
-      const v = copilotReviewVerdict({
-        reviews: [review("prev")], head: HEAD, headParents: ["prev", "mainTip"],
-      });
+      const v = copilotReviewVerdict({ reviews: [review("prev")], head: HEAD, ...merge });
       expect(v.ok).toBe(true);
       expect(v.waived).toBe(true);
     });
 
     it("does not waive a normal one-parent commit", () => {
-      expect(copilotReviewVerdict({ reviews: [review("prev")], head: HEAD, headParents: ["prev"] }).ok).toBe(false);
+      expect(copilotReviewVerdict({ reviews: [review("prev")], head: HEAD, headParents: ["prev"], mergesOnlyBase: true }).ok).toBe(false);
     });
 
     it("does not waive a merge whose first parent Copilot never reviewed", () => {
-      expect(copilotReviewVerdict({ reviews: [review("other")], head: HEAD, headParents: ["prev", "mainTip"] }).ok).toBe(false);
+      expect(copilotReviewVerdict({ reviews: [review("other")], head: HEAD, ...merge }).ok).toBe(false);
+    });
+
+    it("does not waive a merge of some other branch (second parent not on main)", () => {
+      expect(copilotReviewVerdict({
+        reviews: [review("prev")], head: HEAD, headParents: ["prev", "feature"], mergesOnlyBase: false,
+      }).ok).toBe(false);
+    });
+
+    it("does not waive when mergesOnlyBase is not stated", () => {
+      expect(copilotReviewVerdict({ reviews: [review("prev")], head: HEAD, headParents: ["prev", "mainTip"] }).ok).toBe(false);
+    });
+
+    it("does not waive when the first parent's review was dismissed", () => {
+      expect(copilotReviewVerdict({ reviews: [review("prev", COPILOT, "DISMISSED")], head: HEAD, ...merge }).ok).toBe(false);
     });
   });
 });
