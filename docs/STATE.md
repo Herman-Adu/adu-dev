@@ -6,7 +6,8 @@ thing that survives between sessions.
 
 Last updated: 2026-12-01 (intake agent design questions 2 to 5 settled with the
 owner and recorded in `DESIGN.md`; adu-factory #9, #21, #22, #23 merged; the
-intake agent itself is next, as adu-factory#31 and #32)
+Copilot-on-head merge gate (#74) and the rung block (#77) merged; the intake
+agent itself is next, as adu-factory#31 and #32)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -352,6 +353,20 @@ returns 200 and attaches nobody, and the bot never appears in
 workflow runs, not by the 200.
 
 Threads are resolved with `/resolve-review-suggestions`.
+
+**The merge gate on Copilot's review of the head** (decided 2026-12-01, #74,
+PR #78). GitHub has no rule that blocks a merge until Copilot has reviewed the
+head, so `/finish-work` enforces it: `node scripts/worktree.mjs gate <pr> <head
+sha>` exits `3` unless Copilot reviewed that exact head. An `update-branch`
+merge commit passes as `ok (waived)`. Reasoning and the waiver's conditions:
+`docs/factory/DESIGN.md`, "Copilot-on-head merge rule".
+
+**The rung block** (#77, PR #79). Every station ends by printing the full
+`Rungs for Issue <n>` block, finished rungs ticked and the next one marked, so
+the next station can be pasted into a new terminal. The exception is
+`/finish-work`: it prints no block, and offers the next issue with its
+`start-work #<n>` rung instead. The format lives in `docs/agents/rungs.md`. `verify` has its own rung, and `resolve-review-suggestions`
+ticks only when no thread is left open.
 
 `docs/agents/*.md` configures the mattpocock engineering skills. The GitHub
 template there had to be rewritten against `gh api` REST: every `gh issue`
