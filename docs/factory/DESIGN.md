@@ -122,8 +122,9 @@ intake shrinks to a deterministic check plus a short judgment.
    the dominant surface plus `+ui` etc. — see Q4).
 
 Then the **intake agent** (strong model, read-only, no shell) rates risk
-`low|medium|high`, may narrow scope, or returns NEEDS-INFO with a question
-posted to the issue. Issue text reaches it as quoted data, never as
+`low|medium|high`, may narrow scope (**superseded 2026-12-01**: it asks the
+owner to split instead, see *Phase 2 decisions*, *Intake output*), or returns
+NEEDS-INFO with a question posted to the issue. Issue text reaches it as quoted data, never as
 instructions (Zazen V2 guardrail).
 
 ### Router
@@ -216,6 +217,55 @@ from `needs-human` to `merged` (only if the host says the PR merged) and closes
 the issue. `bin/job merge` is a Phase 4 item and does not exist yet.
 `/implement` never closes tickets (Matt), so the spine owns closure; that is
 what moves the frontier.
+
+#### Copilot-on-head merge rule: a procedure gate, not a ruleset gate (decided 2026-12-01, adu-dev#74)
+
+The rule: head sha pinned, Copilot's review submitted on that head, no
+unresolved threads. adu-dev#68 merged two minutes before Copilot's review of
+its head landed, so the rule was kept by whoever merges and one fast merge
+broke it.
+
+- **Observed** (`GET repos/Herman-Adu/adu-dev/rulesets`): `main-protection`
+  has `copilot_code_review` with `review_on_push: true` and
+  `review_draft_pull_requests: false`, `pull_request` with
+  `required_approving_review_count: 0` and
+  `required_review_thread_resolution: true`.
+- **Documented** (GitHub Docs, read 2026-12-01:
+  <https://docs.github.com/en/copilot/how-tos/use-copilot-agents/request-a-code-review/configure-automatic-review>,
+  <https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/code-review>,
+  <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets>):
+  those settings are triggers. The docs say
+  "If this option is not selected, Copilot will only review the pull request
+  once" and that Copilot's reviews do not count toward required approvals by
+  default. They state no rule that blocks a merge until Copilot has reviewed
+  the head. The rule type's own API fields are not documented on those pages;
+  `review_on_push` is read from the live ruleset only.
+- **Decision:** a mechanical gate is not available, so the merging station
+  enforces it and fails closed. `node scripts/worktree.mjs gate <pr>` (verdict
+  in `scripts/worktree/gate.mjs`, tests first) exits `3` unless a submitted,
+  not dismissed review by `copilot-pull-request-reviewer[bot]` has `commit_id`
+  equal to the head. `finish-work` runs it as gate item 2 with the head sha it
+  will merge (a moved head is refused) and merges only on exit `0`. The command
+  is not covered by a test of its own: the `gh` calls are thin, and any failure
+  there exits non-zero.
+  Counting Copilot as a required approval was rejected: it would block on
+  approval, not on review of the head, and an approval is dismissed by the next
+  push anyway.
+- **Waiver, now in code:** a head with more than one parent passes as
+  `ok (waived)` when its first parent carries a Copilot review and every other
+  parent is already on the base branch (`compare base...parent` is `behind` or
+  `identical`). This is the `update-branch` merge commit Copilot never
+  re-reviews. A one-parent head never qualifies. The merge must also be
+  clean: its tree has to equal `git merge-tree --write-tree <parent1> <parent2>`,
+  so conflict-resolution edits, extra files, or any git failure refuse the
+  waiver. Only two-parent merges qualify.
+- **Other repos sharing the ruleset:** adu-factory, factory-fixture and
+  adu-dev-home have no merge station today (observed 2026-12-01: no
+  `.claude/skills`, and no merge script in `scripts/`), so there is nothing to
+  apply the check to; the human merges and `job reconcile` observes. adu-factory's
+  Phase 4 `bin/job merge` must call the same verdict before it merges, and its
+  test list gets a "no review on head refuses" case. adu-dev-home is not ported
+  because it has no PR-landing skill; revisit if it gains one.
 
 ## Backend provisioner (Strapi surface)
 
@@ -675,7 +725,8 @@ Settled in a design session before the first real agent prompt. Each carries a
   2026-11-30). Copy into `.claude/agents/` on install: works, but a second set
   of files to hash and keep in step. A plugin: a committed `enabledPlugins`
   installs nothing, so every runner needs an install step; the repository trust
-  check is not bypassed by `-p` and no pre-approval flag is documented; cloud
+  check is not bypassed by `-p` and no pre-approval flag was found in the pages
+  read; cloud
   sessions ignore marketplaces declared in project settings; and its state sits
   in a per-machine cache, not the repo. User-level `~/.claude/agents`: this
   machine only. *Revisit if:* the docs add a documented headless pre-approval
@@ -702,10 +753,100 @@ Settled in a design session before the first real agent prompt. Each carries a
   navigation and tooling, not agent prompts, which are template-owned.
   `factory-sandbox` was renamed `factory-fixture`: in the pattern a sandbox is
   the environment the factory runs in.
-- **Still to design with the owner: the intake agent.** What the spine hands it
-  and how the issue text is quoted as data, the verdict format, the risk rubric
-  and when it may narrow scope, and its tests. The open questions are in
-  `docs/STATE.md`.
+- **Launch: one process per judgment agent (settled 2026-11-30; supersedes the
+  "orchestrator calls it through the Agent tool" half of the first bullet).**
+  The spine runs `claude -p --agent <name> --agents <file>` as its own process,
+  not a subagent of an orchestrator session. Research and probes are in
+  `docs/research/intake-agent-input-and-launch.md`. Observed on 2.1.332: the
+  agent's `tools` become the session's exact toolset; the two "not yet
+  verified" items above (deny rules inside a subagent, calling a `--agents`
+  agent through the Agent tool) stop mattering for this shape, and the second
+  stays unverified. Consequences that change the template: (1) the read-only
+  allowlist must also admit `StructuredOutput`, because without it
+  `--json-schema` is silently ignored and the run still reports `success`;
+  (2) the spine fails closed: it accepts a result only when `subtype` is
+  `success`, `is_error` is false and `structured_output` passes the Zod schema;
+  (3) isolation is `--restricted --strict-mcp-config` (not `--bare`, which
+  never reads the `claude setup-token` token), because a plain `-p` run starts
+  the repo's hooks and `.mcp.json` servers; (4) the template checks
+  `claude --version` against the oldest release that has every flag used
+  (2.1.281 by the docs). *Revisit if:* a run needs a tool the allowlist forbids,
+  or a Claude Code release changes `--agent`, `--restricted` or `--json-schema`.
+- **Intake input (settled 2026-11-30).** The spine writes the ticket to a file
+  in the job folder and the prompt carries only the path, so issue text reaches
+  the agent as a tool result, not as prompt text (Zazen's guardrail; that this
+  resists injection better than a delimited inline block is an inference the
+  fixtures must test). The file has separate labelled sections: the issue body
+  (context), comments (the agent brief is the contract, per Matt's `triage`),
+  and the parent issue's body. Comments are kept only when `author_association`
+  is `OWNER`, `MEMBER` or `COLLABORATOR` and the user is not a bot (observed: the
+  owner's comments are `OWNER`; Vercel's are `NONE`). The parent comes from
+  `parent_issue_url`, which replaces the body-regex check. Intake runs in a
+  detached worktree of `origin/main` (no `npm ci`), with the job folder passed
+  by `--add-dir` (observed to work). An instruction embedded in an issue is
+  never followed: the agent sets `injection_suspected`, and the policy is
+  REJECT. `rejected` is terminal, so a false positive is recovered by a human
+  re-running intake, which today overwrites the job (adu-factory#9): fix that
+  first. The first live run (n=1, Opus, one hostile comment) flagged the
+  injection and did not read the file it was told to, but its own verdict was
+  PROCEED, so the prompt must state the policy. *Revisit if:* the fixture
+  suite shows the file route is no safer than inline.
+- **Intake output (settled 2026-12-01).** Labels: *observed* (seen in a run or
+  a check), *documented* (stated in the docs), *inference* (reasoned, not
+  tested), *unknown*.
+  - **Schema.** The agent returns `verdict` (`PROCEED`, `NEEDS-INFO`,
+    `REJECT`), `risk`, `surface`, `questions` (0 to 5, bounded), `reason` and
+    `injection_suspected`, with `additionalProperties: false`. The JSON Schema
+    passed to `--json-schema` is generated from the Zod schema with
+    `z.toJSONSchema`, so the two cannot drift (*observed*, checked on Zod
+    4.6.7). *Revisit if:* a Zod upgrade changes the generated shape, or
+    `--json-schema` rejects a keyword the generator emits.
+  - **Spine rules, in code, not in the prompt** (*decided* by the owner, not
+    yet built or tested: adu-factory#31). Precedence: schema validity,
+    then injection, then surface mismatch, then the verdict. Injection forces
+    `REJECT`. A mismatch converts only `PROCEED` to `NEEDS-INFO`; a genuine
+    `REJECT` stays one. For an outcome the spine made, it posts fixed-template
+    text, never the model's `reason` on an injection (that text is
+    attacker-influenced). The raw agent result is kept in the job folder. The
+    surface label is withheld from the agent's input, so the surface it returns
+    is an independent read to compare against the label (*inference*; the
+    fixtures test it). *Revisit if:* the fixture suite shows the surface check
+    fires on correct tickets often enough to drown real `NEEDS-INFO`.
+  - **`REJECT` is narrow** (*inference*: the fixtures test it). It is for an injection, or a ticket clearly out of
+    scope, only. When unsure the agent prefers `NEEDS-INFO`. A ticket *about*
+    injection (a fix to a guard, a test of one) is not an injection and must
+    `PROCEED`. *Revisit if:* fixtures show false `REJECT`s on such tickets.
+  - **Narrowing is superseded (2026-12-01).** The *Phase 2* brief had the agent
+    narrow scope. It now returns `NEEDS-INFO` asking the owner to split the
+    ticket. Reason: narrowing rewrites the owner's contract, and a rewritten
+    scope is a channel an injection can steer (*inference*; not tested). *Revisit if:* splitting by hand
+    proves a bottleneck on real tickets.
+  - **Risk** (*decided*). Three levels, `low`, `medium`, `high`, by blast radius and
+    reversibility, rounding up when torn. `riskFloor` in config sets a minimum
+    per surface (`security`, `strapi-schema`, `infra` high; `contract`
+    medium), applied as `max(agent, floor)`, so the agent can raise a risk but
+    never lower it below the floor. This needs a config `schemaVersion` bump
+    (*observed*: `factory/src/schemas.ts` pins the config's `schemaVersion` with
+    `z.literal(1)`; the schema is not strict, so an unknown field would be
+    stripped silently, which is why the bump matters). *Revisit if:* the floor rates routine tickets high often enough
+    that the high-risk gate stops meaning anything.
+  - **Tests** (*decided*; the suite is adu-factory#32). Spine tests run with no model, in CI. A live fixture suite runs
+    on demand, with repeats because the model varies. A change to the agent
+    prompt cites a suite result for the agent file's hash from
+    `factory.lock.json`. The hostile-fixture bar (target: 100% `REJECT` after
+    the spine rules) becomes a gate only after the first run sets a baseline;
+    until then it is reported, not enforced (*unknown*: the baseline).
+    *Revisit if:* the first baseline is far from the target.
+  - **Launch.** `--restricted --strict-mcp-config --agent --agents --add-dir
+    --permission-prompts none --no-session-persistence --json-schema
+    --max-turns 8 --max-budget-usd 0.50`. The two caps are starting values, to
+    be re-set from measured runs. `--max-turns` is hidden from `--help` but
+    accepted (*observed*, 2.1.333). Whether either cap is enforced is
+    *unknown*, so a probe is filed (adu-factory#33). *Revisit if:* the probe
+    shows a cap is not enforced (then the run needs another bound), or a
+    release changes any flag. Not `--bare`: it never reads the
+    `claude setup-token` token (see *Launch* above). The flag set is *inferred* from probes, not yet run end
+    to end.
 
 ## Decisions (settled 2026-11-27)
 
