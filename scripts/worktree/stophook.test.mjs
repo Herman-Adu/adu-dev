@@ -29,6 +29,10 @@ describe("decide", () => {
     expect(decide(t(user("what is a rung?"), asst("A step."))).block).toBe(false);
   });
 
+  it("ignores a command tag quoted in assistant prose", () => {
+    expect(decide(t(user("explain the hook"), asst("It looks for <command-name>/verify</command-name> in the user record."))).block).toBe(false);
+  });
+
   it("allows finish-work, which prints no block", () => {
     expect(decide(t(cmd("finish-work"), asst("merged"))).block).toBe(false);
   });

@@ -37,7 +37,8 @@ export function decide(transcript, { stopHookActive = false } = {}) {
 
   const ran = new Set();
   for (const e of turn) {
-    for (const m of textOf(e).matchAll(/<command-name>\/?([\w:-]+)<\/command-name>/g)) {
+    // Only the user's own command record: an assistant answer quoting the tag is not a station.
+    for (const m of (e.type === "user" ? textOf(e) : "").matchAll(/<command-name>\/?([\w:-]+)<\/command-name>/g)) {
       const st = stationOf(m[1]);
       if (st) ran.add(st);
     }
