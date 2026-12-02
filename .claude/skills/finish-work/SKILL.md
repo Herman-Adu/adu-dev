@@ -54,7 +54,7 @@ All three must hold on the **head SHA about to merge**:
    few minutes per push: re-run every ~30 s for at most 15 minutes, then stop and
    ask the user, who decides whether to merge without it. The gate prints
    `ok (waived)` for an `update-branch` merge commit; say so in the report.
-   Rules and reasoning: `docs/factory/DESIGN.md`, "Copilot-on-head merge rule".
+   The rule and its waivers live in `scripts/worktree/gate.mjs`.
 3. No unresolved review thread, listed exactly as `resolve-review-suggestions`
    Phase 3 does (CCR route in cloud sessions, paginated GraphQL locally).
    Unresolved threads: stop and run `resolve-review-suggestions <pr>`; this station
@@ -96,21 +96,22 @@ that is fully merged: report it and give the user the command; never `-D`.
 ```bash
 git checkout main && git pull --ff-only
 git ls-remote --heads origin          # only main
-gh api repos/{owner}/{repo}/commits/<merge-sha>/status --jq .state   # Vercel: success
+gh api repos/{owner}/{repo}/commits/<merge-sha>/status --jq .state   # deploy status, if the repo has one
 ```
 
-Poll the Vercel status on the merge commit for at most 5 minutes before calling
-it deployed. If the repo posts no status, report "no deploy status" and stop waiting.
+If the repo deploys on merge, poll the status on the merge commit for at most 5
+minutes before calling it deployed. If the repo posts no status, report "no deploy
+status" and stop waiting.
 
-Then confirm the dev port is free:
+Then, only when the config has a `devServer`, confirm its port is free:
 
 ```bash
 node scripts/worktree.mjs port
 ```
 
 Exit `0` is free. Exit `3` names the holder (pid, command line, owner): report it,
-do not kill it. Strapi on `:1337` lives in `../adu-cms`, is shared by every worktree
-and holds the dev database: teardown never stops it, so say it was left running.
+do not kill it. A service shared by every worktree (a database, a back end the
+repo's `CLAUDE.md` names) is never stopped by teardown: say it was left running.
 
 ## 7. Report
 
@@ -119,8 +120,8 @@ PR:        #<n> merged as <sha>
 Issue:     #<n> closed | still open (<why>)
 Worktree:  removed <path>
 Branches:  local <deleted|kept: why>, remote <gone|present>
-Deploy:    Vercel <success|pending|failed>
-Ports:     :3000 <free|held by pid <n>>, :1337 Strapi left running (shared)
+Deploy:    <success|pending|failed|no deploy status>
+Ports:     <dev port> <free|held by pid <n>|no devServer>, shared services left running
 ```
 
 Then close the chain as `docs/agents/rungs.md` says: no block, but offer the

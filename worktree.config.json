@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 1,
   "base": "main",
   "copy": [
     ".env.local",
@@ -20,5 +21,19 @@
     "port": 3000,
     "health": "/",
     "expect": 200
+  },
+  "verify": {
+    "steps": [
+      "typecheck",
+      "lint",
+      "test",
+      "house-rules",
+      "skills:check",
+      "build",
+      "boot-check"
+    ],
+    "env": {
+      "CONTENT_SOURCE": "local"
+    }
   }
 }

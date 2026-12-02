@@ -1,8 +1,11 @@
 // bin/install <target-repo>: copy the spine into a project and pin the template SHA.
 //
-// Always refreshed: factory/src, factory/bin, .github/workflows/conventions.yml.
-// Never overwritten if present: factory/config.json, checks.json, worktree.json
-// (they are the project's own). Writes factory.lock.json with the template's commit.
+// Always refreshed: factory/src, factory/bin, .github/workflows/conventions.yml, and the
+// work chain (scripts/, the station skills and Matt's pinned set in .claude/skills,
+// the Stop hook in .claude/settings.json), each chain file hashed in the lock.
+// Never overwritten if present: factory/config.json, checks.json, worktree.json,
+// worktree.config.json, CLAUDE.md, docs/agents/* (they are the project's own).
+// Writes factory.lock.json with the template's commit.
 //
 // The target needs `zod` as a dependency and a clean template checkout is
 // required, so the pinned SHA describes exactly what was copied.
@@ -11,6 +14,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { assertRegularPath, installAgents } from "../src/agents.ts";
+import { installChain, repoOfRemote } from "../src/chain.ts";
+import { MIN_CLAUDE_VERSION, checkClaudeVersion } from "../src/claude-version.ts";
+import { FactoryLockSchema } from "../src/schemas.ts";
 
 const template = path.resolve(import.meta.dirname, "../..");
 const target = process.argv[2] ? path.resolve(process.argv[2]) : null;
@@ -27,6 +33,24 @@ if (!target) fail("usage: install <target-repo>");
 if (!fs.existsSync(path.join(target, ".git"))) fail(`${target} is not a git repository`);
 if (target === template) fail("the target is the template itself");
 if (git(template, "status", "--porcelain")) fail("the template has uncommitted changes; commit first so the pinned SHA is true");
+
+// The launch flags are version-gated. Refuse an older Claude Code before copying
+// anything. A missing `claude` only warns: install copies files, and CI may not
+// have the CLI, but the factory cannot launch an agent without it.
+let claudeOutput: string | null = null;
+try {
+  // Constant arguments; the shell is only for Windows, where an npm install is claude.cmd.
+  claudeOutput = execFileSync("claude", ["--version"], {
+    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32",
+  });
+} catch {
+  console.warn(`install: warning: \`claude\` was not found on PATH. The factory cannot launch an agent without Claude Code ${MIN_CLAUDE_VERSION} or newer.`);
+}
+if (claudeOutput !== null) {
+  const check = checkClaudeVersion(claudeOutput);
+  if (!check.ok) fail(check.message);
+  console.log(`install: claude ${check.version} (needs ${MIN_CLAUDE_VERSION} or newer)`);
+}
 
 const sha = git(template, "rev-parse", "HEAD");
 
@@ -65,7 +89,37 @@ for (const rel of keepIfPresent) {
 const agents = installAgents(path.join(template, "factory/agents"), path.join(target, "factory/agents"));
 console.log(`install: wrote factory/agents (${Object.keys(agents).length} file(s), hashed in the lock)`);
 
-const lock = { schemaVersion: 1, template: "Herman-Adu/adu-factory", sha, installedAt: new Date().toISOString(), agents };
+// The work chain. The previous lock says which files an earlier install shipped, so a
+// skill the template dropped is removed rather than left behind.
+let previousChain: Record<string, string> | undefined;
+try {
+  previousChain = FactoryLockSchema.parse(JSON.parse(fs.readFileSync(path.join(target, "factory.lock.json"), "utf8"))).chain;
+} catch (e) {
+  // No lock, or one from before the chain existed, is normal. A lock that is there but
+  // unreadable means orphaned files cannot be found, so say so instead of hiding it.
+  if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.warn("install: warning: factory.lock.json could not be read, so files an earlier install shipped will not be cleaned up");
+}
+let remote: string | null = null;
+try {
+  remote = repoOfRemote(git(target, "remote", "get-url", "origin"));
+} catch {
+  // No origin: starters keep an <owner>/<repo> placeholder.
+}
+let chain: ReturnType<typeof installChain>;
+try {
+  chain = installChain(template, target, previousChain, remote);
+} catch (e) {
+  fail((e as Error).message);
+}
+console.log(`install: wrote the work chain (${Object.keys(chain.files).length} file(s), hashed in the lock)`);
+for (const rel of chain.starters.written) console.log(`install: wrote ${rel} (starter, edit it for this project)`);
+for (const rel of chain.starters.kept) console.log(`install: kept ${rel} (the project's own)`);
+for (const rel of chain.removed) console.log(`install: removed ${rel} (no longer shipped)`);
+for (const w of chain.warnings) console.warn(`install: warning: ${w}`);
+if (chain.settings !== "unchanged") console.log(`install: ${chain.settings} the Stop hook in .claude/settings.json`);
+
+const lock = { schemaVersion: 1, template: "Herman-Adu/adu-factory", sha, installedAt: new Date().toISOString(), agents, chain: chain.files };
 fs.writeFileSync(path.join(target, "factory.lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
 console.log(`install: pinned ${sha.slice(0, 12)} in factory.lock.json`);
 console.log("install: next, add `zod` to the target's dependencies, `factory/jobs/` to its .gitignore, and run its Node on the .nvmrc major.");
+console.log('install: the chain also needs these package.json scripts: "verify": "node scripts/verify.mjs", "skills:check": "node scripts/skills-vendor.mjs check", "skills:pull": "node scripts/skills-vendor.mjs pull"; list the verify steps in worktree.config.json.');

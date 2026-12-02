@@ -121,12 +121,12 @@ check:
 
 ```bash
 npm run typecheck
-npm run house-rules     # the rules that pass tsc and still break
-npm run build
 ```
 
-Anything visual is verified by looking, at the five states in
-`/house-review`. A screenshot is the evidence; an assumption is not.
+Run the `verify.steps` from `worktree.config.json` that the change can affect
+(`npm run <step>`), narrowest first. Anything visual is verified by looking, at
+rest, mid-motion, scrolled, with reduced motion, and at 320px wide. A screenshot
+is the evidence; an assumption is not.
 
 ## Phase 6 — Commit and push
 
