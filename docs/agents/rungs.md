@@ -23,11 +23,13 @@ station turn whose final message lacks the `Rungs for Issue` header.
 | `start-work` | a worktree exists for the issue's branch |
 | `implement` | the branch is at least one commit ahead of `origin/<base>` |
 | `make-pr` | a PR exists for the branch (`(PR #<pr>)`); before that the placeholder `#<PR n>` stands |
-| `resolve-review-suggestions` | a PR exists and zero review threads are unresolved (`(no threads)` or `(<n> resolved)`); open threads leave it unticked with the blocker named |
+| `resolve-review-suggestions` | a PR exists, a review has landed on it, and zero review threads are unresolved (`(no threads)` or `(<n> resolved)`). Before any review it reads `(awaiting review)`; open threads name the blocker |
 | `verify` | `<worktree git dir>/verify.json` holds `{sha}` equal to the current head; a new commit un-ticks it |
 | `finish-work` | never: it is the last rung |
 
-`← next:` marks the first unticked rung. `scripts/verify.mjs` writes the verify
+`← next:` marks the first unticked rung. Thread state needs GraphQL; where that is blocked (cloud sessions) the rung reads `(review threads unreadable)` and stays unticked, failing closed.
+
+The flow: `make-pr` ends with `← next: resolve-review-suggestions` (awaiting review); after the review the resolve station fixes threads and then **runs `verify` itself**, so the user's only manual rung after it is `finish-work`. `scripts/verify.mjs` writes the verify
 marker, and only after a complete pass.
 
 ## Rules

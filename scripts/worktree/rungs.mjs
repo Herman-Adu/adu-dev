@@ -10,6 +10,7 @@
  * @property {number} commitsAhead     Commits on the branch ahead of origin/<base>.
  * @property {number|null} pr          PR number for the branch, null before make-pr.
  * @property {{ open: number, resolved: number }|null} threads  Review threads, null when no PR.
+ * @property {boolean} reviewed      A submitted review exists on the PR; no review yet means resolve is still waiting.
  * @property {string|null} verifiedSha Sha recorded by a complete verify pass.
  * @property {string|null} head        Current head sha of the branch.
  */
@@ -34,9 +35,9 @@ export function renderRungs(s) {
     },
     {
       name: "resolve-review-suggestions",
-      done: hasPr && s.threads !== null && open === 0, // unknown threads never tick
+      done: hasPr && s.reviewed && s.threads !== null && open === 0, // no review, or unknown threads, never tick
       text: `resolve-review-suggestions #${pr} in ${wt}`,
-      note: !hasPr ? null : s.threads === null ? "(review threads unreadable)" : open > 0 ? `(blocked: ${open} unresolved review thread${open === 1 ? "" : "s"})` : resolved === 0 ? "(no threads)" : `(${resolved} resolved)`,
+      note: !hasPr ? null : !s.reviewed ? "(awaiting review)" : s.threads === null ? "(review threads unreadable)" : open > 0 ? `(blocked: ${open} unresolved review thread${open === 1 ? "" : "s"})` : resolved === 0 ? "(no threads)" : `(${resolved} resolved)`,
     },
     {
       name: "verify",

@@ -305,7 +305,7 @@ function rungs(issue) {
   const root = canonicalRoot();
   const base = loadConfig(root).base;
   const tree = listTrees(root).find((w) => w.branch && new RegExp(`^[a-z]+/${issue}-`).test(w.branch));
-  const state = { issue, worktree: tree ? path.resolve(tree.path) : null, root, commitsAhead: 0, pr: null, threads: null, verifiedSha: null, head: null };
+  const state = { issue, worktree: tree ? path.resolve(tree.path) : null, root, commitsAhead: 0, pr: null, threads: null, reviewed: false, verifiedSha: null, head: null };
   if (tree) {
     const cwd = tree.path;
     state.head = git(["rev-parse", "HEAD"], cwd);
@@ -326,8 +326,19 @@ function rungs(issue) {
       const pr = prs.find((p) => p.state === "open") ?? prs.find((p) => p.merged_at); // a closed, unmerged PR is not the work
       if (pr) {
         state.pr = pr.number;
-        const q = "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}";
-        const nodes = gh(["api", "graphql", "-f", `query=${q}`, "-F", "o={owner}", "-F", "r={repo}", "-F", `n=${pr.number}`]).data.repository.pullRequest.reviewThreads.nodes;
+        const reviews = gh(["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${pr.number}/reviews?per_page=100`]).flat();
+        state.reviewed = reviews.some((r) => r.state !== "PENDING");
+        // Follow the cursor: a first page of resolved threads must not hide a later open one.
+        const q = "query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor}nodes{isResolved}}}}}";
+        const nodes = [];
+        for (let cursor = null, more = true; more; ) {
+          const args = ["api", "graphql", "-f", `query=${q}`, "-F", "o={owner}", "-F", "r={repo}", "-F", `n=${pr.number}`];
+          if (cursor) args.push("-F", `c=${cursor}`);
+          const page = gh(args).data.repository.pullRequest.reviewThreads;
+          nodes.push(...page.nodes);
+          more = page.pageInfo.hasNextPage;
+          cursor = page.pageInfo.endCursor;
+        }
         state.threads = { open: nodes.filter((n) => !n.isResolved).length, resolved: nodes.filter((n) => n.isResolved).length };
       }
     } catch (e) {

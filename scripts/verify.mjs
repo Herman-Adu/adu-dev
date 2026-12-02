@@ -18,6 +18,12 @@ const STEPS = [
   ["boot-check"],
 ];
 
+// A rerun starts with no pass on record: a failed rerun at the same HEAD must not leave
+// an earlier success standing.
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const marker = path.join(path.resolve(git("rev-parse", "--git-dir")), "verify.json");
+fs.rmSync(marker, { force: true });
+
 const npm = process.env.npm_execpath; // set when invoked through `npm run`
 for (const [name] of STEPS) {
   console.log(`\n== verify: ${name} ==`);
@@ -31,6 +37,5 @@ for (const [name] of STEPS) {
 }
 // Only a complete pass records the marker the rung block reads. A new commit changes
 // HEAD, so the tick goes stale by itself. It lives in the worktree's git dir: never committed.
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
-fs.writeFileSync(path.join(path.resolve(git("rev-parse", "--git-dir")), "verify.json"), JSON.stringify({ sha: git("rev-parse", "HEAD") }));
+fs.writeFileSync(marker, JSON.stringify({ sha: git("rev-parse", "HEAD") }));
 console.log("\nverify: all steps passed");

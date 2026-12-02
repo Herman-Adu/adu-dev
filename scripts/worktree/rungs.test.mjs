@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { renderRungs } from "./rungs.mjs";
 
 const WT = "C:\\repo\\worktrees\\feat-84-x";
-const base = { issue: 84, worktree: WT, root: "C:\\repo\\adu-dev", commitsAhead: 0, pr: null, threads: null, verifiedSha: null, head: "abc1234def" };
+const base = { issue: 84, worktree: WT, root: "C:\\repo\\adu-dev", commitsAhead: 0, pr: null, threads: null, reviewed: true, verifiedSha: null, head: "abc1234def" };
 const lines = (s) => renderRungs(s).split("\n");
 const next = (s) => /← next: (\S+)/.exec(lines(s)[0])[1];
 
@@ -43,6 +43,12 @@ describe("renderRungs", () => {
     expect(out[5]).not.toContain("✔");
     expect(next(s)).toBe("resolve-review-suggestions");
     expect(renderRungs({ ...s, threads: { open: 1, resolved: 0 } })).toContain("1 unresolved review thread)");
+  });
+
+  it("no review yet: resolve stays unticked, waiting, and is the next rung", () => {
+    const s = { ...base, commitsAhead: 1, pr: 90, reviewed: false, threads: { open: 0, resolved: 0 } };
+    expect(lines(s)[5]).toBe(`resolve-review-suggestions #90 in ${WT}  (awaiting review)`);
+    expect(next(s)).toBe("resolve-review-suggestions");
   });
 
   it("unreadable threads never tick resolve", () => {
