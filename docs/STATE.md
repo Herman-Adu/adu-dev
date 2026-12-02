@@ -365,8 +365,10 @@ merge commit passes as `ok (waived)`. Reasoning and the waiver's conditions:
 `Rungs for Issue <n>` block, finished rungs ticked and the next one marked, so
 the next station can be pasted into a new terminal. The exception is
 `/finish-work`: it prints no block, and offers the next issue with its
-`start-work #<n>` rung instead. The format lives in `docs/agents/rungs.md`. `verify` has its own rung, and `resolve-review-suggestions`
-ticks only when no thread is left open.
+`start-work #<n>` rung instead. The block is generated from live state by `node scripts/worktree.mjs rungs <issue>`
+(#84; template only in `scripts/worktree/rungs.mjs`), a `Stop` hook enforces it, and
+`docs/agents/rungs.md` holds the rules. `verify` ticks from a marker `npm run verify`
+writes in the worktree git dir; `resolve-review-suggestions` ticks only when no thread is left open.
 
 `docs/agents/*.md` configures the mattpocock engineering skills. The GitHub
 template there had to be rewritten against `gh api` REST: every `gh issue`

@@ -8,6 +8,7 @@
 //   node scripts/worktree.mjs cleanup <branch>
 //   node scripts/worktree.mjs port                          exit 0 free, 3 held (names the holder)
 //   node scripts/worktree.mjs gate <pr> [head-sha]       exit 0 only if Copilot reviewed the head
+//   node scripts/worktree.mjs rungs <issue>              prints the rung block from live state
 //
 // Worktrees are cut from origin/<base>, live in <repo-parent>/worktrees/, and are
 // never nested. Cleanup refuses to run from inside the tree it removes.
@@ -19,6 +20,7 @@ import path from "node:path";
 import { freePort, holdersOf, isAlive, isPortFree, killTree, ownedListeners, ownerOf, ownsPid, probe, waitPortFree } from "./worktree/proc.mjs";
 import { copilotReviewVerdict } from "./worktree/gate.mjs";
 import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
+import { renderRungs } from "./worktree/rungs.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -297,6 +299,44 @@ function gate(pr, sha) {
   if (!v.ok) throw new Exit(3);
 }
 
+/** Print the rung block for an issue from live git/GitHub state. The only place the block is built. */
+function rungs(issue) {
+  if (!/^[0-9]+$/.test(issue ?? "")) die("usage: rungs <issue-number>", 2);
+  const root = canonicalRoot();
+  const base = loadConfig(root).base;
+  const tree = listTrees(root).find((w) => w.branch && new RegExp(`^[a-z]+/${issue}-`).test(w.branch));
+  const state = { issue, worktree: tree ? path.resolve(tree.path) : null, root, commitsAhead: 0, pr: null, threads: null, verifiedSha: null, head: null };
+  if (tree) {
+    const cwd = tree.path;
+    state.head = git(["rev-parse", "HEAD"], cwd);
+    try {
+      state.commitsAhead = Number(git(["rev-list", "--count", `origin/${base}..HEAD`], cwd));
+    } catch {
+      state.commitsAhead = 0;
+    }
+    try {
+      const marker = path.join(path.resolve(cwd, git(["rev-parse", "--git-dir"], cwd)), "verify.json");
+      state.verifiedSha = JSON.parse(fs.readFileSync(marker, "utf8")).sha ?? null;
+    } catch {
+      /* no marker: verify has not passed */
+    }
+    try {
+      const gh = (args) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 }));
+      const prs = gh(["api", `repos/{owner}/{repo}/pulls?head={owner}:${tree.branch}&state=all`]);
+      const pr = prs.find((p) => p.state === "open") ?? prs[0];
+      if (pr) {
+        state.pr = pr.number;
+        const q = "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}";
+        const nodes = gh(["api", "graphql", "-f", `query=${q}`, "-F", "o={owner}", "-F", "r={repo}", "-F", `n=${pr.number}`]).data.repository.pullRequest.reviewThreads.nodes;
+        state.threads = { open: nodes.filter((n) => !n.isResolved).length, resolved: nodes.filter((n) => n.isResolved).length };
+      }
+    } catch (e) {
+      console.error(`worktree: could not read the PR state (${String(e.message).split("\n")[0]}); PR rungs left unticked`);
+    }
+  }
+  console.log(renderRungs(state));
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 try {
   if (cmd === "root") console.log(canonicalRoot());
@@ -306,7 +346,8 @@ try {
   else if (cmd === "cleanup") await cleanup(...rest);
   else if (cmd === "port") await portStatus();
   else if (cmd === "gate") gate(...rest);
-  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | port | gate <pr> [head-sha]", 2);
+  else if (cmd === "rungs") rungs(...rest);
+  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | port | gate <pr> [head-sha] | rungs <issue>", 2);
 } catch (e) {
   if (e instanceof Exit) process.exitCode = e.code;
   else {

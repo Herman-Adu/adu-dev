@@ -3,5 +3,17 @@
     "allow": [
       "Bash(gh api:*)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/rungs-stop-hook.mjs\""
+          }
+        ]
+      }
+    ]
   }
 }

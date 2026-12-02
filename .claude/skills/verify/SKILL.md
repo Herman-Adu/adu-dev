@@ -37,11 +37,11 @@ failed step: <typecheck | test | house-rules | skills:check | build | boot-check
 output: <the failing lines, quoted>
 ```
 
-After the report, print the rung block (`docs/agents/rungs.md`) as the last
-thing in the message, with the `← next:` header on the first unticked rung
-(`make-pr`, `resolve-review-suggestions` or `finish-work`). On a complete pass,
-tick the `verify` rung with `(pass on <short sha>)`; on a fail leave it
-unticked, name the failing step, and keep `verify` as the `← next:` rung.
+After the report, run `node scripts/worktree.mjs rungs <n>` (the issue number)
+and paste its stdout verbatim as the last thing in the message
+(`docs/agents/rungs.md`). `npm run verify` records the pass marker only on a
+complete pass, so a fail leaves `verify` unticked with no extra work; name the
+failing step in the report.
 
 Report the failing step and quote its output. Never claim a pass on a partial
 run, and never skip a step to get green. Fix and re-run; if the fix is outside

@@ -74,7 +74,7 @@ Commits: <n>
 Issue:   #<n> <title>
 ```
 
-Then print the rung block (`docs/agents/rungs.md`) as the last thing in the
-message: `make-pr` ticked with `(PR #<pr>)`, `← next: resolve-review-suggestions`.
+Then run `node scripts/worktree.mjs rungs <n>` and paste its stdout verbatim as
+the last thing in the message (`docs/agents/rungs.md`). Never compose the block by hand.
 
 Never push to `main`. Never force. If a hook fails twice, stop and report.
