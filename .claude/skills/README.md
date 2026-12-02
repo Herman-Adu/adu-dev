@@ -19,6 +19,10 @@ engineering + productivity), copied verbatim at the release recorded in
 `vendor.lock.json` (source, tag, commit, and a hash per skill). The upstream
 MIT licence is kept as `LICENSE.mattpocock-skills`.
 
+**Ownership is moving.** The adu-factory template will own the work chain and
+the vendored set, delivered by install and pin (adu-dev#86, `docs/factory/DESIGN.md`).
+Until adu-dev's install ticket lands, this directory stays authoritative.
+
 ## Rules for vendored skills
 
 - **Never edit them in place.** `npm run skills:check` recomputes every hash
