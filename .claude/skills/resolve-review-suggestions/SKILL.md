@@ -191,13 +191,10 @@ the **pushed** head. Verify only counts for what the PR contains:
 - Before reporting, confirm the verified worktree's `HEAD` equals the PR head
   SHA and `git status --porcelain` is empty.
 
-Print the rest of the chain as a paste-ready block with the real values, the
-worktree path included:
-
-```
-/verify <worktree path>
-/finish-work <issue n>   (from the main checkout)
-```
+Then run `node scripts/worktree.mjs rungs <n>` (the issue number) and paste its
+stdout verbatim as the last thing in the message (`docs/agents/rungs.md`). The
+script ticks `resolve-review-suggestions` only when no thread is left open and
+names the blocker otherwise; `finish-work` refuses unresolved threads.
 
 A green verify on a matching head plus a clean PR means the PR is ready for the
 user to merge. `/finish-work` stays user-invoked.

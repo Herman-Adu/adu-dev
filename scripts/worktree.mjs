@@ -6,6 +6,9 @@
 //   node scripts/worktree.mjs create <branch> [base]     last stdout line = absolute path
 //   node scripts/worktree.mjs dev start|stop <worktree> [--port N]
 //   node scripts/worktree.mjs cleanup <branch>
+//   node scripts/worktree.mjs port                          exit 0 free, 3 held (names the holder)
+//   node scripts/worktree.mjs gate <pr> [head-sha]       exit 0 only if Copilot reviewed the head
+//   node scripts/worktree.mjs rungs <issue>              prints the rung block from live state
 //
 // Worktrees are cut from origin/<base>, live in <repo-parent>/worktrees/, and are
 // never nested. Cleanup refuses to run from inside the tree it removes.
@@ -14,7 +17,10 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { isAlive, isPortFree, killTree, probe } from "./worktree/proc.mjs";
+import { freePort, holdersOf, isAlive, isPortFree, killTree, ownedListeners, ownerOf, ownsPid, probe, waitPortFree } from "./worktree/proc.mjs";
+import { copilotReviewVerdict } from "./worktree/gate.mjs";
+import { fetchWithoutPruning, sweepStale } from "./worktree/sweep.mjs";
+import { renderRungs } from "./worktree/rungs.mjs";
 import { branchFromIssue, isInside, isValidBranch, nestingProblem, parseWorktrees, worktreeDir } from "./worktree/lib.mjs";
 
 const git = (args, cwd) =>
@@ -118,9 +124,24 @@ async function dev(action, dirArg, ...flags) {
   }
 
   if (action === "stop") {
-    if (mine && isAlive(mine.pid)) killTree(mine.pid);
+    // A recorded pid may have been recycled by an unrelated process: kill it only while it, or
+    // a child, still carries this worktree's path. The port scan below catches the rest.
+    const recorded = Boolean(mine && isAlive(mine.pid));
+    const hadPid = recorded && ownsPid(mine.pid, dir);
+    const owned = ownedListeners(s.port, dir); // before the launcher dies and takes its path with it
+    if (hadPid) killTree(mine.pid);
+    else if (recorded) console.error(`worktree: pid ${mine.pid} in the pid file is not this worktree's server any more; not killed`);
     fs.rmSync(pidFile, { force: true });
-    console.error(`worktree: dev server stopped for ${dir}`);
+    // The pid file is only a hint: a hand-started or orphaned server has none. Find whoever
+    // listens and kill it only when its command line names this worktree.
+    const r = await freePort(s.port, dir, { also: owned });
+    if (!r.free) {
+      for (const h of r.foreign) console.error(`worktree: :${s.port} still held by pid ${h.pid}, not this worktree's, left running: ${h.cmd}`);
+      if (r.killed.length) throw new Exit(1); // ours, and it would not die: the dir stays locked
+      return;
+    }
+    const what = hadPid || r.killed.length ? "stopped" : "nothing was running";
+    console.error(`worktree: dev server for ${dir}: ${what}; :${s.port} is free`);
     return;
   }
   if (action !== "start") die("usage: dev start|stop <worktree>", 2);
@@ -136,7 +157,8 @@ async function dev(action, dirArg, ...flags) {
   }
   // Occupied means bound, whatever it answers: a 404 or 500 still owns the port.
   if (!ours && !(await isPortFree(s.port))) {
-    console.error(`worktree: port ${s.port} is in use by another process. Stop it, or pass --port N`);
+    console.error(`worktree: port ${s.port} is in use. Stop it, or pass --port N`);
+    reportHolders(s.port, canonicalRoot());
     throw new Exit(3);
   }
 
@@ -159,6 +181,27 @@ async function dev(action, dirArg, ...flags) {
   }
   console.error(`worktree: started but not answering ${s.expect} on :${s.port}; see ${path.join(dir, LOG_FILE)}`);
   throw new Exit(1);
+}
+
+/** Name who holds a port: pid, command line, and the worktree or checkout it belongs to. */
+function reportHolders(port, root) {
+  const dirs = listTrees(root).map((t) => t.path);
+  const held = holdersOf(port);
+  if (!held.length) console.error(`worktree:   holder unknown (could not read the process table)`);
+  for (const h of held) {
+    const owner = ownerOf(h.chain, dirs);
+    console.error(`worktree:   pid ${h.pid}: ${h.cmd}`);
+    console.error(`worktree:   belongs to ${owner ? `worktree/checkout ${owner}` : "no known worktree or checkout"}`);
+  }
+}
+
+/** Exit 0 when the configured dev port is free, 3 when held. Used to end finish-work. */
+async function portStatus() {
+  const { devServer } = loadConfig(canonicalRoot());
+  if (await waitPortFree(devServer.port, 5000)) return console.log(`port ${devServer.port} is free`);
+  console.error(`worktree: port ${devServer.port} is held`);
+  reportHolders(devServer.port, canonicalRoot());
+  throw new Exit(3);
 }
 
 async function cleanup(branch) {
@@ -195,6 +238,21 @@ ${dirty}`);
   deleteBranch(root, branch);
 }
 
+/** True when a merged PR from `<owner>:<remoteBranch>` has `tip` as its head: the same proof
+ *  finish-work asks for, applied to each branch the sweep would delete. Throws if unverifiable. */
+function mergedPrCheck(root) {
+  let owner;
+  return (remoteBranch, tip) => {
+    const gh = (args) => execFileSync("gh", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    owner ??= gh(["api", "repos/{owner}/{repo}", "--jq", ".owner.login"]);
+    const out = gh([
+      "api", "-X", "GET", "repos/{owner}/{repo}/pulls",
+      "-f", `head=${owner}:${remoteBranch}`, "-f", "state=closed", "-f", "per_page=100",
+    ]);
+    return JSON.parse(out).some((pr) => pr.merged_at && pr.head?.sha === tip);
+  };
+}
+
 function deleteBranch(root, branch) {
   try {
     git(["branch", "-d", branch], root);
@@ -202,11 +260,92 @@ function deleteBranch(root, branch) {
   } catch (e) {
     console.error(`worktree: kept local branch ${branch} (${String(e.stderr ?? e.message).trim()})`);
   }
-  try {
-    git(["fetch", "--prune", "origin"], root);
-  } catch {
-    /* offline is fine */
+  // Not a blanket `fetch --prune`: that strips the tracking ref of every branch the remote
+  // deleted, and a squash-merged branch needs its ref for `-d` to accept it. Sweep first.
+  const inUse = new Set(listTrees(root).map((t) => t.branch).filter(Boolean));
+  const swept = sweepStale({ git: (args) => git(args, root), remote: "origin", inUse, isMerged: mergedPrCheck(root) });
+  for (const b of swept.deleted) console.error(`worktree: deleted merged local branch ${b}`);
+  for (const k of swept.kept) console.error(`worktree: kept ${k.branch}, its remote is gone (${k.reason})`);
+  fetchWithoutPruning({ git: (args) => git(args, root), remote: "origin" });
+}
+
+/** Exit 0 only when Copilot has reviewed the PR head, or the update-branch waiver holds. [sha] pins the head the caller cleared. */
+function gate(pr, sha) {
+  if (!/^[0-9]+$/.test(pr ?? "") || (sha !== undefined && !/^[0-9a-f]{7,40}$/.test(sha))) die("usage: gate <pr-number> [head-sha]", 2);
+  const cwd = canonicalRoot();
+  const gh = (args) => JSON.parse(execFileSync("gh", ["api", ...args], { encoding: "utf8", cwd, maxBuffer: 64 * 1024 * 1024 }));
+  const prData = gh([`repos/{owner}/{repo}/pulls/${pr}`]);
+  const head = prData.head.sha;
+  // --slurp: one array of pages, so a long review history cannot hide the head review.
+  const reviews = gh(["--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${pr}/reviews?per_page=100`]).flat();
+  const headParents = gh([`repos/{owner}/{repo}/commits/${head}`]).parents.map((p) => p.sha);
+  // A parent is already on the base when base...parent is "behind" or "identical".
+  const onBase = (parent) => ["behind", "identical"].includes(gh([`repos/{owner}/{repo}/compare/${prData.base.ref}...${parent}`]).status);
+  // Ancestry alone does not prove the merge is clean: it must also equal what git
+  // produces merging the parents itself, so conflict edits or extra files refuse.
+  const isCleanMerge = () => {
+    try {
+      const run = (args) => execFileSync("git", args, { encoding: "utf8", cwd, stdio: ["ignore", "pipe", "ignore"] }).trim();
+      run(["fetch", "--quiet", "origin", `refs/pull/${pr}/head`]);
+      const merged = run(["merge-tree", "--write-tree", "--no-messages", headParents[0], headParents[1]]).split("\n")[0];
+      return headParents.length === 2 && merged === run(["rev-parse", `${head}^{tree}`]);
+    } catch {
+      return false; // a conflict (merge-tree exits 1) or any git failure: no waiver
+    }
+  };
+  const mergesOnlyBase = headParents.length > 1 && headParents.slice(1).every(onBase) && isCleanMerge();
+  const v = copilotReviewVerdict({ reviews, head, expectedHead: sha, headParents, mergesOnlyBase });
+  console.log(`${v.ok ? "ok" : "refuse"}${v.waived ? " (waived)" : ""}: ${v.reason}`);
+  if (!v.ok) throw new Exit(3);
+}
+
+/** Print the rung block for an issue from live git/GitHub state. The only place the block is built. */
+function rungs(issue) {
+  if (!/^[0-9]+$/.test(issue ?? "")) die("usage: rungs <issue-number>", 2);
+  const root = canonicalRoot();
+  const base = loadConfig(root).base;
+  const tree = listTrees(root).find((w) => w.branch && new RegExp(`^[a-z]+/${issue}-`).test(w.branch));
+  const state = { issue, worktree: tree ? path.resolve(tree.path) : null, root, commitsAhead: 0, pr: null, threads: null, reviewed: false, verifiedSha: null, head: null };
+  if (tree) {
+    const cwd = tree.path;
+    state.head = git(["rev-parse", "HEAD"], cwd);
+    try {
+      state.commitsAhead = Number(git(["rev-list", "--count", `origin/${base}..HEAD`], cwd));
+    } catch {
+      state.commitsAhead = 0;
+    }
+    try {
+      const marker = path.join(path.resolve(cwd, git(["rev-parse", "--git-dir"], cwd)), "verify.json");
+      state.verifiedSha = JSON.parse(fs.readFileSync(marker, "utf8")).sha ?? null;
+    } catch {
+      /* no marker: verify has not passed */
+    }
+    try {
+      const gh = (args) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 }));
+      const prs = gh(["api", `repos/{owner}/{repo}/pulls?head={owner}:${tree.branch}&state=all`]);
+      const pr = prs.find((p) => p.state === "open") ?? prs.find((p) => p.merged_at); // a closed, unmerged PR is not the work
+      if (pr) {
+        state.pr = pr.number;
+        const reviews = gh(["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${pr.number}/reviews?per_page=100`]).flat();
+        state.reviewed = reviews.some((r) => r.state !== "PENDING");
+        // Follow the cursor: a first page of resolved threads must not hide a later open one.
+        const q = "query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor}nodes{isResolved}}}}}";
+        const nodes = [];
+        for (let cursor = null, more = true; more; ) {
+          const args = ["api", "graphql", "-f", `query=${q}`, "-F", "o={owner}", "-F", "r={repo}", "-F", `n=${pr.number}`];
+          if (cursor) args.push("-F", `c=${cursor}`);
+          const page = gh(args).data.repository.pullRequest.reviewThreads;
+          nodes.push(...page.nodes);
+          more = page.pageInfo.hasNextPage;
+          cursor = page.pageInfo.endCursor;
+        }
+        state.threads = { open: nodes.filter((n) => !n.isResolved).length, resolved: nodes.filter((n) => n.isResolved).length };
+      }
+    } catch (e) {
+      console.error(`worktree: could not read the PR state (${String(e.message).split("\n")[0]}); PR rungs left unticked`);
+    }
   }
+  console.log(renderRungs(state));
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -216,7 +355,10 @@ try {
   else if (cmd === "create") create(...rest);
   else if (cmd === "dev") await dev(...rest);
   else if (cmd === "cleanup") await cleanup(...rest);
-  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch>", 2);
+  else if (cmd === "port") await portStatus();
+  else if (cmd === "gate") gate(...rest);
+  else if (cmd === "rungs") rungs(...rest);
+  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | port | gate <pr> [head-sha] | rungs <issue>", 2);
 } catch (e) {
   if (e instanceof Exit) process.exitCode = e.code;
   else {

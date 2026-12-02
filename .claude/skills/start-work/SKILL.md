@@ -59,11 +59,10 @@ Base:     origin/<base>
 Worktree: <absolute path>
 Issue:    #<n> <title>
 Servers:  <dev verdict>
-Next:     /implement <n> in <absolute path>
 ```
 
-Fill `Next:` completely, real number and real path, copy-paste ready. An
-`/implement` without its path works silently in the main checkout.
+Then run `node scripts/worktree.mjs rungs <n>` and paste its stdout verbatim as
+the last thing in the message (`docs/agents/rungs.md`). Never compose the block by hand.
 
 Do not implement, and do not push: `make-pr` pushes. Never delete or reset an
 existing worktree: teardown belongs to `finish-work`.

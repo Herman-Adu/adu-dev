@@ -47,10 +47,14 @@ All three must hold on the **head SHA about to merge**:
    never merge on a partial result or a stale SHA. `mergeStateStatus` `BEHIND`:
    `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/update-branch`, then wait for the
    new head's runs.
-2. Copilot has reviewed **this head**: a review by `copilot-pull-request-reviewer[bot]`
-   whose `commit_id` equals the head SHA (a few minutes per push). Wait at most
-   15 minutes; if none appears, stop and ask the user, who decides whether to
-   merge without it.
+2. Copilot has reviewed **this head**. GitHub cannot enforce this, so this
+   station does: `node scripts/worktree.mjs gate <pr> <head SHA>`; merge only on
+   exit `0` (exit `3` refuses, and any other failure is a refusal too). The SHA
+   pins the head, so the gate and step 4 clear the same commit. Reviews take a
+   few minutes per push: re-run every ~30 s for at most 15 minutes, then stop and
+   ask the user, who decides whether to merge without it. The gate prints
+   `ok (waived)` for an `update-branch` merge commit; say so in the report.
+   Rules and reasoning: `docs/factory/DESIGN.md`, "Copilot-on-head merge rule".
 3. No unresolved review thread, listed exactly as `resolve-review-suggestions`
    Phase 3 does (CCR route in cloud sessions, paginated GraphQL locally).
    Unresolved threads: stop and run `resolve-review-suggestions <pr>`; this station
@@ -80,7 +84,9 @@ From the main checkout:
 node scripts/worktree.mjs cleanup <branch>
 ```
 
-Stops that worktree's dev server, removes the worktree (a dirty tree is refused,
+Stops that worktree's dev server (the pid file, then any listener on the dev port whose
+command line names this worktree; a process from another checkout is never touched),
+waits for the port to free, removes the worktree (a dirty tree is refused,
 never forced), deletes the local branch with `git branch -d`, and prunes. The
 remote branch auto-deletes on merge. A squash merge can make `-d` refuse a branch
 that is fully merged: report it and give the user the command; never `-D`.
@@ -96,6 +102,16 @@ gh api repos/{owner}/{repo}/commits/<merge-sha>/status --jq .state   # Vercel: s
 Poll the Vercel status on the merge commit for at most 5 minutes before calling
 it deployed. If the repo posts no status, report "no deploy status" and stop waiting.
 
+Then confirm the dev port is free:
+
+```bash
+node scripts/worktree.mjs port
+```
+
+Exit `0` is free. Exit `3` names the holder (pid, command line, owner): report it,
+do not kill it. Strapi on `:1337` lives in `../adu-cms`, is shared by every worktree
+and holds the dev database: teardown never stops it, so say it was left running.
+
 ## 7. Report
 
 ```
@@ -104,4 +120,8 @@ Issue:     #<n> closed | still open (<why>)
 Worktree:  removed <path>
 Branches:  local <deleted|kept: why>, remote <gone|present>
 Deploy:    Vercel <success|pending|failed>
+Ports:     :3000 <free|held by pid <n>>, :1337 Strapi left running (shared)
 ```
+
+Then close the chain as `docs/agents/rungs.md` says: no block, but offer the
+next issue and print its `start-work #<n>` rung, real number filled in.

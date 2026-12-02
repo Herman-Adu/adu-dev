@@ -72,10 +72,9 @@ PR:      <url>
 Branch:  <branch> -> main
 Commits: <n>
 Issue:   #<n> <title>
-Next (paste as is, real values filled in):
-  /resolve-review-suggestions <pr> in <worktree path>
-  /verify <worktree path>
-  /finish-work <n>   (from the main checkout)
 ```
+
+Then run `node scripts/worktree.mjs rungs <n>` and paste its stdout verbatim as
+the last thing in the message (`docs/agents/rungs.md`). Never compose the block by hand.
 
 Never push to `main`. Never force. If a hook fails twice, stop and report.

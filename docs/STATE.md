@@ -4,10 +4,10 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-11-30 (factory spine installed in adu-dev (#58) and re-pinned
-at the agents mechanism (#61); home repo `adu-dev-home` created;
-`factory-sandbox` renamed `factory-fixture`; Phase 2 job 2, the intake agent, is
-next and is to be designed with the owner before it is written)
+Last updated: 2026-12-01 (intake agent design questions 2 to 5 settled with the
+owner and recorded in `DESIGN.md`; adu-factory #9, #21, #22, #23 merged; the
+Copilot-on-head merge gate (#74) and the rung block (#77) merged; the intake
+agent itself is next, as adu-factory#31 and #32)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -47,9 +47,9 @@ an existing job). Fix it before the factory runs unattended.
 
 The home repo `Herman-Adu/adu-dev-home` (private) exists, applying Matt Pocock's
 Home Repo pattern: a `repos.json` registry, `AGENTS.md` pointers generated from
-it, a settings baseline and a report-only audit (`npm run audit` there). Every
-repo but adu-dev now has the same `main-protection` ruleset, which is also what
-triggers Copilot's review. adu-dev still has legacy branch protection plus an
+it, a settings baseline and a report-only audit (`npm run audit` there).
+adu-factory, factory-fixture and adu-dev-home now have the same
+`main-protection` ruleset, which is also what triggers Copilot's review. adu-dev still has legacy branch protection plus an
 older ruleset, and the Notum testbed has legacy protection only: align them to
 the baseline, or give them a profile. Cross-repo context lives in the home repo:
 `../adu-dev-home/AGENTS.md`.
@@ -70,28 +70,43 @@ low|medium|high, may narrow scope or return NEEDS-INFO). Where it lives is
 settled: `adu-factory/factory/agents/intake.agent.md`, re-installed here. Open
 questions, to settle with the owner in this order:
 
-1. **Input.** What the spine hands it (issue body and labels, the parent spec,
-   the surfaces in `factory/config.json`) and how the issue text is quoted as
-   data, never as instructions, including what it does with an instruction
-   embedded in an issue.
-2. **Output.** The verdict the orchestrator parses (`PROCEED`, `NEEDS-INFO`,
-   `REJECT`, plus `risk`, the confirmed `surface`, any narrowed scope, the
-   questions to post), and what the spine does with a malformed reply (fail
-   closed: record nothing).
-3. **The risk rubric.** What makes a change low, medium or high (the `security`
-   and `strapi-schema` surfaces especially) and when it may narrow scope.
-4. **Tests.** Fixture issues, prompt-injection ones included, run against the
-   real agent.
-5. **Launch.** How the spine runs it (`--disallowedTools` as a second layer) and
-   the two checks *Phase 2 decisions* lists as not yet verified.
+1. ~~**Input.**~~ **Settled 2026-11-30**, with the launch premise (one
+   `claude -p --agent` process per judgment agent): see *Intake input* and
+   *Launch* in `DESIGN.md` *Phase 2 decisions*, and the evidence in
+   `docs/research/intake-agent-input-and-launch.md`.
+2. ~~**Output.**~~ **Settled 2026-12-01** (second review pass corrected eight
+   points): schema, spine rules, `REJECT` scope, narrowing superseded. See
+   *Intake output* in `DESIGN.md` *Phase 2 decisions*.
+3. ~~**The risk rubric.**~~ **Settled 2026-12-01**: three levels, `riskFloor` in
+   config, `max(agent, floor)`; needs a config `schemaVersion` bump.
+4. ~~**Tests.**~~ **Settled 2026-12-01**: spine tests with no model in CI, a live
+   fixture suite on demand; the hostile-fixture bar gates only after a baseline.
+5. ~~**Launch flags.**~~ **Settled 2026-12-01**: the flag set lives in
+   `DESIGN.md` (*Intake output*, *Launch*), not copied here; the caps are to be
+   re-set from measured runs and their enforcement is unknown.
 
-Then: fix **adu-factory#9** (`init` and `intake` overwrite an existing job)
-before any real agent runs unattended; fix **adu-factory#18** (the install
+Template follow-ups from the research are done: `StructuredOutput` admitted to
+the read-only allowlist, comments and `parent_issue_url` read in `getIssue`, the
+Claude Code version checked. adu-factory#28 is filed (posting the outcome).
+Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
+`89bf57e`.
+
+**Follow-up work, with its issue** (nothing here depends on memory):
+
+- Spine rules and schema: adu-factory#31.
+- The agent, fixtures and the suite: adu-factory#32.
+- Cap enforcement probe: adu-factory#33.
+- Posting the outcome: adu-factory#28.
+- `job reopen`: adu-factory#29. Decided: human-only, not a stage edge.
+- Launcher refuses a missing or old `claude`: adu-factory#30. Decided: install
+  warns, launch refuses.
+- Owner's own action: run `claude setup-token` before **2026-12-08** (observed
+  expiry 21:17 UTC).
+
+Then: fix **adu-factory#18** (the install
 overwrites an existing `conventions.yml`, so adu-dev restores its own with
 `git checkout .github/workflows/conventions.yml` after every install, and the
-copy is not all-or-nothing); run `claude setup-token` for unattended
-jobs (the CLI warned the current sign-in ends between 5 and 8 December 2026);
-align adu-dev's settings with the home repo's baseline and decide the Notum
+copy is not all-or-nothing); align adu-dev's settings with the home repo's baseline and decide the Notum
 testbed's profile; and move `DESIGN.md` and the shared standards into the home
 repo in their own PR.
 
@@ -338,6 +353,22 @@ returns 200 and attaches nobody, and the bot never appears in
 workflow runs, not by the 200.
 
 Threads are resolved with `/resolve-review-suggestions`.
+
+**The merge gate on Copilot's review of the head** (decided 2026-12-01, #74,
+PR #78). GitHub has no rule that blocks a merge until Copilot has reviewed the
+head, so `/finish-work` enforces it: `node scripts/worktree.mjs gate <pr> <head
+sha>` exits `3` unless Copilot reviewed that exact head. An `update-branch`
+merge commit passes as `ok (waived)`. Reasoning and the waiver's conditions:
+`docs/factory/DESIGN.md`, "Copilot-on-head merge rule".
+
+**The rung block** (#77, PR #79). Every station ends by printing the full
+`Rungs for Issue <n>` block, finished rungs ticked and the next one marked, so
+the next station can be pasted into a new terminal. The exception is
+`/finish-work`: it prints no block, and offers the next issue with its
+`start-work #<n>` rung instead. The block is generated from live state by `node scripts/worktree.mjs rungs <issue>`
+(#84; template only in `scripts/worktree/rungs.mjs`), a `Stop` hook enforces it, and
+`docs/agents/rungs.md` holds the rules. `verify` ticks from a marker `npm run verify`
+writes in the worktree git dir; `resolve-review-suggestions` ticks only when no thread is left open.
 
 `docs/agents/*.md` configures the mattpocock engineering skills. The GitHub
 template there had to be rewritten against `gh api` REST: every `gh issue`

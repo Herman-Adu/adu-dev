@@ -6,6 +6,7 @@
 //   node factory/bin/worktree.ts create <branch> [base]     last stdout line = absolute path
 //   node factory/bin/worktree.ts dev start|stop <worktree> [--port N]
 //   node factory/bin/worktree.ts cleanup <branch>
+//   node factory/bin/worktree.ts port                       exit 0 free, 3 held (names the holder)
 //
 // Cleanup refuses to run from inside the tree it removes.
 import { execFileSync, spawn } from "node:child_process";
@@ -15,8 +16,8 @@ import path from "node:path";
 import { loadWorktreeConfig, mainRoot } from "../src/store.ts";
 import type { WorktreeConfig } from "../src/schemas.ts";
 import {
-  branchFromIssue, isAlive, isInside, isPortFree, isValidBranch, killTree, nestingProblem,
-  parseWorktrees, probe, worktreeDir,
+  branchFromIssue, freePort, holdersOf, isAlive, isInside, isPortFree, isValidBranch, killTree, nestingProblem,
+  ownedListeners, ownerOf, ownsPid, parseWorktrees, probe, waitPortFree, worktreeDir,
 } from "../src/worktree.ts";
 
 const git = (args: string[], cwd: string) =>
@@ -114,9 +115,24 @@ async function dev(action: string | undefined, dirArg: string | undefined, ...fl
   }
 
   if (action === "stop") {
-    if (mine && isAlive(mine.pid)) killTree(mine.pid);
+    // A recorded pid may have been recycled by an unrelated process: kill it only while it, or
+    // a child, still carries this worktree's path. The port scan below catches the rest.
+    const recorded = mine !== null && isAlive(mine.pid);
+    const hadPid = mine !== null && recorded && ownsPid(mine.pid, dir);
+    const owned = ownedListeners(s.port, dir); // before the launcher dies and takes its path with it
+    if (mine && hadPid) killTree(mine.pid);
+    else if (mine && recorded) console.error(`worktree: pid ${mine.pid} in the pid file is not this worktree's server any more; not killed`);
     fs.rmSync(pidFile, { force: true });
-    console.error(`worktree: dev server stopped for ${dir}`);
+    // The pid file is only a hint: a hand-started or orphaned server has none. Find whoever
+    // listens and kill it only when its command line names this worktree.
+    const r = await freePort(s.port, dir, { also: owned });
+    if (!r.free) {
+      for (const h of r.foreign) console.error(`worktree: :${s.port} still held by pid ${h.pid}, not this worktree's, left running: ${h.cmd}`);
+      if (r.killed.length) throw new Exit(1); // ours, and it would not die: the dir stays locked
+      return;
+    }
+    const what = hadPid || r.killed.length ? "stopped" : "nothing was running";
+    console.error(`worktree: dev server for ${dir}: ${what}; :${s.port} is free`);
     return;
   }
   if (action !== "start") die("usage: dev start|stop <worktree>", 2);
@@ -132,7 +148,8 @@ async function dev(action: string | undefined, dirArg: string | undefined, ...fl
   }
   // Occupied means bound, whatever it answers: a 404 or 500 still owns the port.
   if (!ours && !(await isPortFree(s.port))) {
-    console.error(`worktree: port ${s.port} is in use by another process. Stop it, or pass --port N`);
+    console.error(`worktree: port ${s.port} is in use. Stop it, or pass --port N`);
+    reportHolders(s.port, mainRoot());
     throw new Exit(3);
   }
 
@@ -157,8 +174,30 @@ async function dev(action: string | undefined, dirArg: string | undefined, ...fl
   throw new Exit(1);
 }
 
+/** Name who holds a port: pid, command line, and the worktree or checkout it belongs to. */
+function reportHolders(port: number, root: string): void {
+  const dirs = listTrees(root).map((t) => t.path);
+  const held = holdersOf(port);
+  if (!held.length) console.error("worktree:   holder unknown (could not read the process table)");
+  for (const h of held) {
+    const owner = ownerOf(h.chain, dirs);
+    console.error(`worktree:   pid ${h.pid}: ${h.cmd}`);
+    console.error(`worktree:   belongs to ${owner ? `worktree/checkout ${owner}` : "no known worktree or checkout"}`);
+  }
+}
+
+/** Exit 0 when the configured dev port is free, 3 when held. */
+async function portStatus(): Promise<void> {
+  const server = loadWorktreeConfig(mainRoot()).devServer;
+  if (server === null) die("this project has no devServer in factory/worktree.json", 2);
+  if (await waitPortFree(server.port, 5000)) return console.log(`port ${server.port} is free`);
+  console.error(`worktree: port ${server.port} is held`);
+  reportHolders(server.port, mainRoot());
+  throw new Exit(3);
+}
+
 async function cleanup(branch: string | undefined): Promise<void> {
-  if (!branch) die("usage: cleanup <branch>", 2);
+  if (!branch) die("usage: cleanup <branch> | port", 2);
   const root = mainRoot();
   const tree = listTrees(root).find((t) => t.branch === branch);
   if (!tree) {
@@ -211,7 +250,8 @@ try {
   else if (cmd === "create") create(rest[0], rest[1]);
   else if (cmd === "dev") await dev(rest[0], rest[1], ...rest.slice(2));
   else if (cmd === "cleanup") await cleanup(rest[0]);
-  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch>", 2);
+  else if (cmd === "port") await portStatus();
+  else die("usage: root | name <issue> | create <branch> [base] | dev start|stop <worktree> | cleanup <branch> | port", 2);
 } catch (e) {
   if (e instanceof Exit) process.exitCode = e.code;
   else {
