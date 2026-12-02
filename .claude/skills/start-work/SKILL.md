@@ -61,9 +61,8 @@ Issue:    #<n> <title>
 Servers:  <dev verdict>
 ```
 
-Then print the rung block (`docs/agents/rungs.md`) as the last thing in the
-message: `start-work` ticked, `← next: implement`, real number and real path. An
-`implement` without its path works silently in the main checkout.
+Then run `node scripts/worktree.mjs rungs <n>` and paste its stdout verbatim as
+the last thing in the message (`docs/agents/rungs.md`). Never compose the block by hand.
 
 Do not implement, and do not push: `make-pr` pushes. Never delete or reset an
 existing worktree: teardown belongs to `finish-work`.
