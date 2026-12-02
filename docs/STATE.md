@@ -4,7 +4,7 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-01 (intake agent design questions 2 to 5 settled with the
+Last updated: 2026-12-02 (the template owns the work chain, adu-dev#86; earlier: intake agent design questions 2 to 5 settled with the
 owner and recorded in `DESIGN.md`; adu-factory #9, #21, #22, #23 merged; the
 Copilot-on-head merge gate (#74) and the rung block (#77) merged; the intake
 agent itself is next, as adu-factory#31 and #32)
@@ -149,6 +149,11 @@ the rules extracted from it.
   fallback. `SequenceScene` still exists in `features/scroll` and still
   works if a commissioned render ever lands.
 - **Glass has four sanctioned uses.** See CLAUDE.md. Not a general style.
+- **The adu-factory template owns the work chain** (2026-12-02, adu-dev#86).
+  Installed and pinned like the spine; verify becomes a generic runner driven
+  by `worktree.config.json`; Matt's skills ship as one pinned set. Supersedes
+  adu-factory#34. Chain: A (#86) -> adu-factory B -> C -> D -> adu-dev E. Full
+  record and *Revisit if* triggers in `docs/factory/DESIGN.md`.
 
 ## Next, in order
 

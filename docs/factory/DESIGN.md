@@ -848,6 +848,41 @@ Settled in a design session before the first real agent prompt. Each carries a
     `claude setup-token` token (see *Launch* above). The flag set is *inferred* from probes, not yet run end
     to end.
 
+## The template owns the work chain (settled 2026-12-02, adu-dev#86)
+
+**Supersedes the scope of adu-factory#34**, which asked to copy the work chain
+into adu-factory and left "which pieces are shared, and does the home repo own
+them?" open. Copying would make a third copy (Notum, adu-dev, adu-factory) of
+`worktree.mjs`, the stations, the rung script and the Stop hook. Decided with
+the owner: the adu-factory template owns the work chain and delivers it by the
+same install-and-pin mechanism as the spine.
+
+- **Self-consumption.** The chain source lives in one directory in the
+  template. The template's own `.claude/` and `scripts/` are a generated,
+  committed copy, and CI fails on drift (the `skills:check` pattern). Other
+  repos use install plus `factory.lock.json`. A self-pin is circular, and
+  `install.ts` refuses target == template.
+  *Revisit if:* the generated copy drifts often enough that the CI check
+  becomes noise, or install grows a way to target the template safely.
+- **Verify.** `verify.mjs` becomes a generic runner. Each repo lists its steps
+  in `worktree.config.json` (schema-versioned). adu-dev keeps its current
+  steps; adu-factory is typecheck plus test.
+  *Revisit if:* a third repo needs a step shape the list cannot express.
+- **Vendored skills.** The template ships Matt Pocock's skills as one pinned
+  set (`.claude/skills`, `vendor.lock.json`, `skills-vendor.mjs`).
+  Repo-specific skills (`house-review`) stay in their repo; generic ones
+  (`resolve-review-suggestions`) ship.
+  *Revisit if:* a repo needs a local patch to a vendored skill.
+
+**Findings behind it.** The engine (`worktree.mjs` and `worktree/*`, the rung
+script, the Stop hook) has no adu-dev wording. The adu-dev-specific parts are
+`verify.mjs`, `boot-check`, `build-local`, `house-rules`, `house-review`, and
+about 27 mentions in the six station skills.
+
+**Order.** A (this) -> adu-factory B -> C -> D -> adu-dev E. Bootstrap
+exception: B to D run in adu-factory before it has a chain, driven by adu-dev's
+chain against an adu-factory worktree by path. It ends when D lands.
+
 ## Decisions (settled 2026-11-27)
 
 - **Q1. Sub-issues and blocked-by over REST: supported.** Verified by reads
