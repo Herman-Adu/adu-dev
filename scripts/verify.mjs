@@ -29,4 +29,8 @@ for (const [name] of STEPS) {
     process.exit(res.status ?? 1);
   }
 }
+// Only a complete pass records the marker the rung block reads. A new commit changes
+// HEAD, so the tick goes stale by itself. It lives in the worktree's git dir: never committed.
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+fs.writeFileSync(path.join(path.resolve(git("rev-parse", "--git-dir")), "verify.json"), JSON.stringify({ sha: git("rev-parse", "HEAD") }));
 console.log("\nverify: all steps passed");

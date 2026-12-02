@@ -323,7 +323,7 @@ function rungs(issue) {
     try {
       const gh = (args) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", cwd: root, maxBuffer: 64 * 1024 * 1024 }));
       const prs = gh(["api", `repos/{owner}/{repo}/pulls?head={owner}:${tree.branch}&state=all`]);
-      const pr = prs.find((p) => p.state === "open") ?? prs[0];
+      const pr = prs.find((p) => p.state === "open") ?? prs.find((p) => p.merged_at); // a closed, unmerged PR is not the work
       if (pr) {
         state.pr = pr.number;
         const q = "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}";
