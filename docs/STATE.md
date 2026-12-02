@@ -21,7 +21,9 @@ project or local scope, global git guardrail hook, CI hardened (#17),
 `main` protected (required `verify` + `conventions`, squash-only).
 Work chain ported from the Notum testbed 2026-11-28 (#38): `start-work`,
 `make-pr`, `verify`, `finish-work`, `scripts/worktree.mjs`, `npm run verify`.
-First ticket through it: #35. Since then: the stations run from the repo root
+Since #87 the adu-factory template owns the chain: it is installed and pinned in
+`factory.lock.json`, adu-dev keeps only its verify steps (`worktree.config.json`),
+`house-review` and the app scripts, and `skills:pull` is retired. First ticket through it: #35. Since then: the stations run from the repo root
 against a worktree path (#45/#46), and `finish-work` tears down cleanly after
 a PR that is already merged (#47/#48).
 Phase 0 done 2026-11-28 (#33): Vitest at the contract seam (`npm test`,
