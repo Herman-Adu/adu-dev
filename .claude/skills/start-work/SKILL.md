@@ -36,7 +36,8 @@ node scripts/worktree.mjs create <branch>
 Cuts from `origin/<base>` (`base` in `worktree.config.json`, `main` by default; never the local
 branch), places the tree at
 `<repo-parent>/worktrees/<type>-<n>-<slug>`, refuses to nest, copies
-`.env.local`/`.env` if present and runs `npm ci`. The last stdout line is the
+the config's `copy` files if present and runs its `postSetup` commands (for example
+`npm ci`). The last stdout line is the
 absolute path. Do not `cd` there: a `cd` does not persist between tool calls,
 so every later station addresses the worktree by absolute path.
 
@@ -46,10 +47,13 @@ so every later station addresses the worktree by absolute path.
 node scripts/worktree.mjs dev start "<absolute worktree path>"
 ```
 
-Quote the path; Windows paths contain spaces. Gates on a `200` from `/`, not on
-an open port. Exit `0` up; `3` another process owns :3000 (say so; offer to stop it, or
-re-run with `--port <N>`); `1` started but unhealthy (see `<worktree>/.dev-server.log`). A non-zero
-exit does not fail the station: the worktree is the artifact.
+Only when `worktree.config.json` has a `devServer`; without one, skip this step and
+report `Servers: none (no devServer configured)`. Quote the path; Windows paths
+contain spaces. Gates on the configured health route answering the configured
+status, not on an open port. Exit `0` up; `3` another process owns the dev port
+(say so; offer to stop it, or re-run with `--port <N>`); `1` started but unhealthy
+(see `<worktree>/.dev-server.log`). A non-zero exit does not fail the station: the
+worktree is the artifact.
 
 ## 4. Report, then stop
 

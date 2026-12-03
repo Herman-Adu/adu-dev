@@ -146,8 +146,10 @@ until one exists. See `docs/agents/domain.md`.
 
 Matt Pocock's skills live in `.claude/skills/`, pinned to a release in
 `vendor.lock.json`. Never edit them in place: `npm run skills:check` (in CI)
-fails on drift. Upgrade with `npm run skills:pull -- <tag>` and review the
-diff. See `.claude/skills/README.md`.
+fails on drift. The adu-factory template owns the set and the work chain
+(`scripts/worktree*`, station skills): upgrade by running `node factory/bin/install.ts <this repo>` from an adu-factory checkout,
+pinned in `factory.lock.json`, and review the diff. There is no local
+`skills:pull`. See `.claude/skills/README.md`.
 
 ### Work chain
 

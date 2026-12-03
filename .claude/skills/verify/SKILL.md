@@ -1,17 +1,19 @@
 ---
 name: verify
-description: "Run the app-level verify and boot check in a worktree: typecheck, tests, house rules, skills drift, local build, then serve it and require 200 from every route. Station 5 of the work chain."
+description: "Run the repo's verify steps (from worktree.config.json) in a worktree and report the first failure. Station 5 of the work chain."
 argument-hint: "<absolute worktree path>"
 ---
 
 # Verify
 
-Station 5. CI proves the PR compiles; this proves the app **answers**. It is the
-same command list the CI `verify` job and the factory gate run, plus the boot
-check CI does not.
+Station 5. CI proves the PR compiles; this proves the repo's own gate passes on
+the pushed head. The steps are the repo's: `verify.steps` in `worktree.config.json`
+lists npm script names, run in order, and the repo decides what they cover
+(typecheck, tests, a build, a boot check, anything it needs).
 
-The worktree's dev server shares its `.next` directory with the build, so stop it
-first and start it again after:
+If the repo has a dev server and a build step shares its output directory, stop
+the server first and start it again after. Without a `devServer` in the config,
+skip both:
 
 ```bash
 node scripts/worktree.mjs dev stop "<worktree path>"
@@ -22,18 +24,16 @@ node scripts/worktree.mjs dev start "<worktree path>"
 (One `cd` inside the one command is fine; it does not persist.) With no path,
 ask for it; the current directory may be the main checkout.
 
-`npm run verify` runs `scripts/verify.mjs`: the steps in order, `CONTENT_SOURCE=local`
-forced for all of them even if a copied `.env.local` says otherwise, naming the
-failing step. `scripts/boot-check.mjs` serves the production build on :4310 and
-requires a `200` from `/`, `/work`, every case study in `work.json`, `/services`,
-`/platform` and `/contact`. It refuses a busy port rather than failing confusingly; pass a free
-port as its first argument.
+`npm run verify` runs the chain's verify runner (`scripts/verify.mjs` in an installed repo): the configured steps in order, with
+`verify.env` applied to every one, naming the failing step and stopping there. It
+reads the steps from the tree being verified, so a branch that changes them is
+verified by the new list.
 
 ## Report
 
 ```
 verify: pass | fail
-failed step: <typecheck | test | house-rules | skills:check | build | boot-check>
+failed step: <the step name from verify.steps>
 output: <the failing lines, quoted>
 ```
 
@@ -46,5 +46,3 @@ failing step in the report.
 Report the failing step and quote its output. Never claim a pass on a partial
 run, and never skip a step to get green. Fix and re-run; if the fix is outside
 the ticket, say so instead of widening the diff.
-
-`npm run lint` is not in the chain yet: it joins when #16 clears `forge-scene.tsx`.

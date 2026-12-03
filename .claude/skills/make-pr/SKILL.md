@@ -24,13 +24,12 @@ too large to summarise with confidence.
 
 ## 2. Local gate before pushing
 
-```bash
-npm run typecheck && npm test && npm run house-rules && npm run skills:check
-```
-
-Fix failures first. The full `npm run verify` is the `verify` station; do not
-duplicate it here. Run `/house-review` after `/code-review` on the same range
-(both agent-callable) and fix what they find before opening the PR.
+Run the cheap steps of the repo's `verify.steps` in `worktree.config.json`
+(typecheck, lint, tests: the ones that finish in minutes, not the build or boot
+checks), each as `npm run <step>`. Fix failures first. The full `npm run verify`
+is the `verify` station; do not duplicate it here. Run `/code-review` on the
+range, plus any repo-specific review skill the repo's `CLAUDE.md` names for it
+(both agent-callable), and fix what they find before opening the PR.
 
 ## 3. Commits
 
@@ -61,7 +60,7 @@ gh api repos/{owner}/{repo}/pulls --input <tmpfile.json>   # title, head, base=m
 ```
 
 Build the JSON in a temp file so newlines and backticks survive. Open it as a
-**ready** PR, not a draft: adu-dev CI has no draft gate, and Copilot reviews on
+**ready** PR, not a draft: the chain has no draft gate, and Copilot reviews on
 push (a workflow, not a request: `requested_reviewers` returns 200 and adds
 nobody).
 

@@ -34,7 +34,10 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
-const SKILLS = join(ROOT, ".claude", "skills");
+// In the adu-factory template the vendored set's source is chain/vendor/skills
+// (sync copies it to .claude/skills); in an installed repo it is .claude/skills.
+const TEMPLATE_SET = join(ROOT, "chain", "vendor", "skills");
+const SKILLS = existsSync(TEMPLATE_SET) ? TEMPLATE_SET : join(ROOT, ".claude", "skills");
 const LOCK = join(SKILLS, "vendor.lock.json");
 const SOURCE = "mattpocock/skills";
 const GROUPS = ["engineering", "productivity"];
@@ -63,7 +66,7 @@ function hashOf(path) {
 
 function check() {
   if (!existsSync(LOCK)) {
-    console.error(`No ${relative(ROOT, LOCK)}. Run: node scripts/skills-vendor.mjs pull <tag>`);
+    console.error(`No ${relative(ROOT, LOCK)}. Run: npm run skills:pull -- <tag>`);
     process.exit(1);
   }
   const lock = JSON.parse(readFileSync(LOCK, "utf8"));
@@ -82,7 +85,7 @@ function check() {
       `Vendored skills differ from ${lock.source}@${lock.ref} (${lock.commit.slice(0, 7)}):\n` +
         drift.map((d) => `  - ${d}`).join("\n") +
         `\n\nVendored skills are not edited in place. To upgrade, run\n` +
-        `  node scripts/skills-vendor.mjs pull <tag>\n` +
+        `  npm run skills:pull -- <tag>\n` +
         `and review the diff. A deliberate local patch needs its own lock entry and a note in .claude/skills/README.md.`,
     );
     process.exit(1);
@@ -98,7 +101,7 @@ function gh(args) {
 
 function pull(ref) {
   if (!ref) {
-    console.error("Usage: node scripts/skills-vendor.mjs pull <tag>");
+    console.error("Usage: npm run skills:pull -- <tag>");
     process.exit(1);
   }
   const commit = gh(["api", `repos/${SOURCE}/commits/${ref}`, "--jq", ".sha"]);
@@ -170,6 +173,6 @@ const [command, arg] = process.argv.slice(2);
 if (command === "check") check();
 else if (command === "pull") pull(arg);
 else {
-  console.error("Usage: node scripts/skills-vendor.mjs check | pull <tag>");
+  console.error("Usage: npm run skills:check | npm run skills:pull -- <tag>");
   process.exit(1);
 }
