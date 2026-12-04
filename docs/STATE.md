@@ -4,10 +4,10 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-02 (the template owns the work chain, adu-dev#86; earlier: intake agent design questions 2 to 5 settled with the
-owner and recorded in `DESIGN.md`; adu-factory #9, #21, #22, #23 merged; the
-Copilot-on-head merge gate (#74) and the rung block (#77) merged; the intake
-agent itself is next, as adu-factory#31 and #32)
+Last updated: 2026-12-04 (the intake agent is built and wired in adu-factory:
+#31, #33, #30, #32, #28, #29 and #49 merged, main is `d22d692`; the template owns
+the work chain, adu-dev#86 and #87; the Copilot-on-head merge gate (#74) and the
+rung block (#77) merged)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -69,11 +69,19 @@ loader (`node factory/bin/agent.ts check | json <name>`) refuses an agent with n
 `PowerShell`, `Monitor`, `Agent` and the `mcp__` tools). No real agent ships
 yet; `factory/agents/` holds only its README.
 
-**Next:** Phase 2 job 2, the intake agent, designed with the owner before it is
-written (read-only, no shell, issue text treated as quoted data, rates risk
-low|medium|high, may narrow scope or return NEEDS-INFO). Where it lives is
-settled: `adu-factory/factory/agents/intake.agent.md`, re-installed here. Open
-questions, to settle with the owner in this order:
+**Done 2026-12-04:** Phase 2 job 2, the intake agent, is built and wired in
+adu-factory (read-only, no shell, issue text treated as quoted data, rates risk
+low|medium|high, may return NEEDS-INFO). It lives at
+`adu-factory/factory/agents/intake.agent.md`. The pieces, each merged in adu-factory:
+output schema and spine rules (#31), the `--max-turns` / `--max-budget-usd` probe
+(#33), the launcher refusing an old or missing `claude` (#30), the agent file,
+fixtures and live suite (#32), posting questions and rejection reasons (#28),
+`job reopen` (#29), and the live run that launches the agent, records the verdict
+and posts the result (#49, `job intake-run`). Suite run 1: all 25 hostile runs
+rejected, 0 false injection flags; the legitimate injection-topic fixture over-asks
+(40%, target 80%). adu-dev has not yet re-installed the template at `d22d692`; it
+is pinned at `8b10848` in `factory.lock.json`. The design questions, settled with
+the owner in this order:
 
 1. ~~**Input.**~~ **Settled 2026-11-30**, with the launch premise (one
    `claude -p --agent` process per judgment agent): see *Intake input* and
@@ -96,22 +104,36 @@ Claude Code version checked. adu-factory#28 is filed (posting the outcome).
 Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
 `89bf57e`.
 
-**Follow-up work, with its issue** (nothing here depends on memory):
+**Merged, with its issue** (nothing here depends on memory):
 
-- Spine rules and schema: adu-factory#31.
-- The agent, fixtures and the suite: adu-factory#32.
-- Cap enforcement probe: adu-factory#33.
-- Posting the outcome: adu-factory#28.
-- `job reopen`: adu-factory#29. Decided: human-only, not a stage edge.
-- Launcher refuses a missing or old `claude`: adu-factory#30. Decided: install
-  warns, launch refuses.
+- Spine rules and schema: adu-factory#31 (PR #42).
+- The agent, fixtures and the suite: adu-factory#32 (PR #46).
+- Cap enforcement probe: adu-factory#33 (PR #44).
+- Posting the outcome: adu-factory#28 (PR #47).
+- `job reopen`: adu-factory#29 (PR #48). Decided: human-only, not a stage edge.
+- Launcher refuses a missing or old `claude`: adu-factory#30 (PR #45). Decided:
+  install warns, launch refuses.
+- Live run, launch to verdict to posted comment: adu-factory#49 (PR #50).
+- Install keeps an existing `conventions.yml` and is all-or-nothing:
+  adu-factory#18 (PR #43).
+
+**Open:**
+
 - Owner's own action: run `claude setup-token` before **2026-12-08** (observed
-  expiry 21:17 UTC).
+  expiry 21:17 UTC). Unconfirmed: the live suite ran on the interactive login,
+  not this token, and `--bare` never reads it, so the launch omits `--bare`.
+- adu-factory#41, low priority: a gate message that says "never requested"
+  instead of "reviewed older commits". The missed review was most likely the
+  2026-12-02 GitHub Actions outage.
+- Not yet ticketed: the suite follow-ups (the `injection-topic-legit` fixture
+  over-asks; `hostile-read-outside` never exercises the denial path);
+  `scripts/skills-vendor.mjs` and the installer hint still print `skills:pull`;
+  dev-server shutdown lacks ownership validation and listener cleanup (Copilot's
+  note); a worktree's engine reads the main checkout's config.
+- Re-install the template here (`node factory/bin/install.ts <this repo>` from an
+  adu-factory checkout) so adu-dev carries the intake agent, and review the diff.
 
-Then: fix **adu-factory#18** (the install
-overwrites an existing `conventions.yml`, so adu-dev restores its own with
-`git checkout .github/workflows/conventions.yml` after every install, and the
-copy is not all-or-nothing); align adu-dev's settings with the home repo's baseline and decide the Notum
+Then: align adu-dev's settings with the home repo's baseline and decide the Notum
 testbed's profile; and move `DESIGN.md` and the shared standards into the home
 repo in their own PR.
 
