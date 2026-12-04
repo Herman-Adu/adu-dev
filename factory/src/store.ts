@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  ChecksSchema, ConfigSchema, JobSchema, WorktreeConfigSchema,
+  CONFIG_SCHEMA_VERSION, JOB_SCHEMA_VERSION, ChecksSchema, ConfigSchema, JobSchema, WorktreeConfigSchema,
   type Checks, type Config, type Job, type WorktreeConfig,
 } from "./schemas.ts";
 
@@ -27,6 +27,28 @@ export const loadChecks = (root: string): Checks => ChecksSchema.parse(readJson(
 export const loadWorktreeConfig = (root: string): WorktreeConfig =>
   WorktreeConfigSchema.parse(readJson(path.join(root, "factory/worktree.json")));
 
+/**
+ * What is wrong with a project's existing config.json's version, or null. The file is the
+ * project's own and never overwritten, so install must refuse an old one up front: the
+ * refreshed spine cannot read it, and an unknown field would otherwise be silently dropped.
+ * A missing file is fine (install writes the starter).
+ */
+export function configVersionProblem(file: string): string | null {
+  if (!fs.existsSync(file)) return null;
+  let version: unknown;
+  try {
+    version = (JSON.parse(fs.readFileSync(file, "utf8")) as { schemaVersion?: unknown } | null)?.schemaVersion;
+  } catch {
+    return `${file} is not valid JSON`;
+  }
+  if (version === CONFIG_SCHEMA_VERSION) return null;
+  return (
+    `${file} is schemaVersion ${JSON.stringify(version)}, but this template needs ${CONFIG_SCHEMA_VERSION}. ` +
+    `Set "schemaVersion": ${CONFIG_SCHEMA_VERSION} and add "riskFloor" (surface to least risk, for example ` +
+    `{"security": "high", "contract": "medium"}; {} for none), then re-run.`
+  );
+}
+
 export const jobId = (issue: number) => `issue-${issue}`;
 const jobDir = (root: string, id: string) => path.join(root, "factory/jobs", id);
 const jobFile = (root: string, id: string) => path.join(jobDir(root, id), "job.json");
@@ -34,7 +56,16 @@ const jobFile = (root: string, id: string) => path.join(jobDir(root, id), "job.j
 export function readJob(root: string, id: string): Job {
   const file = jobFile(root, id);
   if (!fs.existsSync(file)) throw new Error(`no job ${id} (looked for ${file})`);
-  return JobSchema.parse(readJson(file));
+  return JobSchema.parse(migrateJob(readJson(file)));
+}
+
+/** Versions 2 -> 3 -> 4 only added optional fields, so lifting an old job is just the version number. */
+export function migrateJob(raw: unknown): unknown {
+  const v = raw !== null && typeof raw === "object" ? (raw as { schemaVersion?: unknown }).schemaVersion : undefined;
+  if (raw !== null && typeof raw === "object" && (v === 2 || v === 3)) {
+    return { ...raw, schemaVersion: JOB_SCHEMA_VERSION };
+  }
+  return raw;
 }
 
 export function listJobs(root: string): Job[] {
@@ -130,7 +161,7 @@ function maybeCrash(stage: string): void {
 export function newJob(issue: number, surface: string, now: Date, by: string): Job {
   const at = now.toISOString();
   return JobSchema.parse({
-    schemaVersion: 2, issue, stage: "queued", round: 1, budgetStart: 1, surface, risk: null,
+    schemaVersion: JOB_SCHEMA_VERSION, issue, stage: "queued", round: 1, budgetStart: 1, surface, risk: null,
     history: [{ stage: "queued", at, by }], gate: null, verdicts: [], pr: null,
     timings: { startedAt: at, updatedAt: at, finishedAt: null },
   });

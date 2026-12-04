@@ -151,12 +151,12 @@ export function transition(job: Job, to: Stage, config: Config, by: string, now:
   };
 }
 
-export function recordVerdict(job: Job, agent: string, verdict: Verdict, now: Date, risk?: Risk): Job {
+export function recordVerdict(job: Job, agent: string, verdict: Verdict, now: Date, risk?: Risk, costUsd?: number): Job {
   const at = now.toISOString();
   return {
     ...job,
     risk: risk ?? job.risk,
-    verdicts: [...job.verdicts, { agent, round: job.round, verdict, at }],
+    verdicts: [...job.verdicts, { agent, round: job.round, verdict, at, ...(costUsd === undefined ? {} : { costUsd }) }],
     timings: { ...job.timings, updatedAt: at },
   };
 }
@@ -166,4 +166,31 @@ export function recordGate(job: Job, gate: GateResult, now: Date): Job {
     throw new IllegalMove(job.stage, job.stage, "a gate result can only be recorded in the gate stage");
   }
   return { ...job, gate, timings: { ...job.timings, updatedAt: now.toISOString() } };
+}
+
+/**
+ * The human-only way back from `rejected`. Deliberately not an edge in EDGES:
+ * `rejected` stays terminal for the stage machine, and only bin/job's `reopen`
+ * calls this. History and every earlier verdict are kept; the next intake
+ * verdict supersedes the old one (it is recorded in a new round).
+ */
+export function reopen(job: Job, reason: string, by: string, now: Date): Job {
+  if (job.stage !== "rejected") {
+    throw new IllegalMove(job.stage, "intake", `only a rejected job can be reopened, this one is ${job.stage}`);
+  }
+  if (reason.trim() === "") throw new IllegalMove(job.stage, "intake", "a reason is required");
+  if (by.trim() === "") throw new IllegalMove(job.stage, "intake", "who is reopening it (by) is required");
+  const at = now.toISOString();
+  return {
+    ...job,
+    stage: "intake",
+    // A new round: the old REJECT belongs to the last one, so it cannot rubber-stamp
+    // `intake>rejected` again before intake has actually run. Verdicts stay in the list.
+    round: job.round + 1,
+    budgetStart: job.round + 1,
+    // The rejected round's risk is not the new intake's: clear it so intake PROCEED must classify.
+    risk: null,
+    history: [...job.history, { stage: "intake", at, by, reason }],
+    timings: { ...job.timings, updatedAt: at, finishedAt: null },
+  };
 }
