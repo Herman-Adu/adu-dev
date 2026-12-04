@@ -167,6 +167,12 @@ hook refuses a station turn without it. `/implement` is vendored and cannot
 carry this itself, so this rule is what covers it, including after its
 code-review fixes.
 
+**`/make-pr` ends by watching the review.** Before its report, start a Monitor on
+the `Running Copilot Code Review` run for the pushed head, then tell the user either
+`N unresolved threads: run /resolve-review-suggestions <pr>` or
+`review clean: verify can run`. Never stop at the rung block without it. This is a
+stopgap until the template's `make-pr` skill and Stop hook carry it (adu-factory#51).
+
 ### House review
 
 `/house-review` — runnable probes for the rules above that break silently.
