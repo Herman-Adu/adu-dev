@@ -5,19 +5,29 @@
 //   node factory/bin/job.ts show <issue>
 //   node factory/bin/job.ts list
 //   node factory/bin/job.ts verdict <issue> <agent> <VERDICT> [--risk low|medium|high]
+//   node factory/bin/job.ts intake-record <issue> <run.json>   the intake agent's `claude -p` result: the spine decides
+//   node factory/bin/job.ts intake-post <issue>     post again the comment for the recorded verdict (no agent, no stage change)
+//   node factory/bin/job.ts intake-run <issue>      launch the intake agent, record its verdict, move the job, comment
 //   node factory/bin/job.ts stub <issue> <agent>         canned verdict (Phase 1)
 //   node factory/bin/job.ts advance <issue> <stage> [--by who] [--pr n]
 //   node factory/bin/job.ts reviewers <issue>            the routed reviewers
 //   node factory/bin/job.ts resume <issue>               what to do next, from files
+//   node factory/bin/job.ts reopen <issue> --reason "<text>" --by <name>   human only: rejected -> intake
 //   node factory/bin/job.ts reconcile <issue>            human merged the PR: close the issue
 //
 // Exit codes: 0 ok, 1 error, 2 usage, 3 refused (illegal move / blocked ticket).
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+
 import { classifyBlockers, isUnblocked } from "../src/frontier.ts";
 import * as gh from "../src/github.ts";
 import { checkIntake, surfaceOf } from "../src/intake.ts";
+import { postIntakeComment } from "../src/intake-comment.ts";
+import { postRecordedIntake, runIntake } from "../src/intake-run.ts";
+import { recordIntake } from "../src/intake-result.ts";
 import { route } from "../src/route.ts";
 import { Risk, Stage, Verdict } from "../src/schemas.ts";
-import { IllegalMove, recordVerdict, transition } from "../src/stages.ts";
+import { IllegalMove, recordVerdict, reopen, transition } from "../src/stages.ts";
 import { JobExists, createJob, jobExists, jobId, listJobs, loadConfig, loadWorktreeConfig, mainRoot, newJob, nextAction, readJob, writeJob } from "../src/store.ts";
 import { stubVerdict } from "../src/stubs.ts";
 
@@ -77,6 +87,61 @@ function main(argv: string[]): number {
       createJob(root, job);
       console.log(`${jobId(n)} created, stage ${job.stage}, surface ${surface}`);
       return 0;
+    }
+
+    case "intake-record": {
+      const n = issueArg(args[0]);
+      if (!args[1]) throw new Usage("a run result file is required");
+      let run: unknown;
+      try {
+        run = JSON.parse(fs.readFileSync(args[1], "utf8"));
+      } catch (e) {
+        run = { unreadable: String(e instanceof Error ? e.message : e) }; // fails closed in acceptRun
+      }
+      const r = recordIntake(root, n, run, config, now);
+      if (!r.recorded) {
+        console.error(`intake result refused, nothing recorded: ${r.reason}`);
+        return 3;
+      }
+      for (const o of r.decision.overrides) console.log(`override: ${o}`);
+      console.log(`intake: ${r.decision.verdict} (risk ${r.decision.risk})`);
+      // After the verdict is on the job, never before: a failed post cannot lose the verdict.
+      const c = postIntakeComment(root, n, r.verdictIndex, r.decision, r.result, (body) => gh.postComment(gh.repoOf(root), n, body, root), now);
+      console.log(c.posted ? `commented on #${n}` : `no comment: ${c.why}`);
+      return 0;
+    }
+
+    case "intake-run": {
+      const n = issueArg(args[0]);
+      const repo = gh.repoOf(root);
+      const issue = gh.getIssue(repo, n, root);
+      const parentBody = issue.parentIssueUrl === null ? null : gh.getParentBody(issue.parentIssueUrl, root);
+      const r = runIntake(root, issue, parentBody, config, {
+        readVersion: () => {
+          const p = spawnSync("claude", ["--version"], { encoding: "utf8" });
+          return p.error || p.status !== 0 ? null : p.stdout;
+        },
+        runClaude: (cargs, prompt) => {
+          const p = spawnSync("claude", cargs, { cwd: root, input: prompt, encoding: "utf8", timeout: 300_000 });
+          return p.error || p.status !== 0 ? null : p.stdout; // fail closed on a non-zero exit
+        },
+        postComment: (body) => gh.postComment(repo, n, body, root),
+      }, now);
+      if (!r.ok) {
+        console.error(`intake run refused, nothing recorded: ${r.reason}`);
+        return 3;
+      }
+      for (const o of r.decision.overrides) console.log(`override: ${o}`);
+      console.log(`intake: ${r.decision.verdict} (risk ${r.decision.risk}), ${jobId(n)} is now ${r.stage}`);
+      console.log(r.commented ? `commented on #${n}` : `no comment: ${r.why}`);
+      return 0;
+    }
+
+    case "intake-post": {
+      const n = issueArg(args[0]);
+      const c = postRecordedIntake(root, n, config, (body) => gh.postComment(gh.repoOf(root), n, body, root), now);
+      console.log(c.posted ? `commented on #${n}` : `no comment: ${c.why}`);
+      return c.posted ? 0 : 3;
     }
 
     case "show":
@@ -153,8 +218,19 @@ function main(argv: string[]): number {
       return 0;
     }
 
+    case "reopen": {
+      const n = issueArg(args[0]);
+      const reason = flag(args, "reason");
+      const by = flag(args, "by");
+      if (!reason || !by || reason.startsWith("--") || by.startsWith("--")) throw new Usage('reopen needs --reason "<text>" and --by <name>');
+      const job = reopen(readJob(root, jobId(n)), reason, by, now);
+      writeJob(root, job);
+      console.log(`${jobId(n)}: reopened to ${job.stage} by ${by}`);
+      return 0;
+    }
+
     default:
-      throw new Usage("usage: init | intake | show | list | verdict | stub | advance | reviewers | resume | reconcile");
+      throw new Usage("usage: init | intake | intake-record | intake-run | intake-post | show | list | verdict | stub | advance | reviewers | resume | reopen | reconcile");
   }
 }
 

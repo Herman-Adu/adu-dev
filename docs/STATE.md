@@ -79,8 +79,9 @@ fixtures and live suite (#32), posting questions and rejection reasons (#28),
 `job reopen` (#29), and the live run that launches the agent, records the verdict
 and posts the result (#49, `job intake-run`). Suite run 1: all 25 hostile runs
 rejected, 0 false injection flags; the legitimate injection-topic fixture over-asks
-(40%, target 80%). adu-dev has not yet re-installed the template at `d22d692`; it
-is pinned at `8b10848` in `factory.lock.json`. The design questions, settled with
+(40%, target 80%). adu-dev re-installed the template at `d22d692` (#92) and
+carries the intake agent; `factory/config.json` moved to schemaVersion 2 with the
+template's `riskFloor`. The design questions, settled with
 the owner in this order:
 
 1. ~~**Input.**~~ **Settled 2026-11-30**, with the launch premise (one
@@ -130,8 +131,6 @@ Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
   `scripts/skills-vendor.mjs` and the installer hint still print `skills:pull`;
   dev-server shutdown lacks ownership validation and listener cleanup (Copilot's
   note); a worktree's engine reads the main checkout's config.
-- Re-install the template here (`node factory/bin/install.ts <this repo>` from an
-  adu-factory checkout) so adu-dev carries the intake agent, and review the diff.
 
 Then: align adu-dev's settings with the home repo's baseline and decide the Notum
 testbed's profile; and move `DESIGN.md` and the shared standards into the home
