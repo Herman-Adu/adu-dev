@@ -42,7 +42,8 @@ walk and what it changes, is in `docs/factory/DESIGN.md` under *Phase 1 exit
 review*.
 
 Phase 2 job 1 is done (#57, PR #58): the spine is installed and pinned in
-`factory.lock.json` (at adu-factory `148084b`, re-pinned in #61). `factory/` is excluded from
+`factory.lock.json` (then adu-factory `148084b`, #61; the current pin is in the
+header). `factory/` is excluded from
 `tsc` and ESLint like `cms/`; `npm run build:local` pins `CONTENT_SOURCE=local`
 for the gate (it has no env field and runs through a shell); adu-dev's own
 `conventions.yml` was kept over the template's. Copilot's review of the install
