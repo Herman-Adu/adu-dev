@@ -4,10 +4,10 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-04 (the intake agent is built and wired in adu-factory:
-#31, #33, #30, #32, #28, #29 and #49 merged, main is `d22d692`; the template owns
-the work chain, adu-dev#86 and #87; the Copilot-on-head merge gate (#74) and the
-rung block (#77) merged)
+Last updated: 2026-12-07 (adu-dev is pinned to adu-factory `a107ec1`, #96: the
+review watch and the intake hardening are installed; the intake agent is built and
+wired; the template owns the work chain, adu-dev#86 and #87; the Copilot-on-head
+merge gate (#74) and the rung block (#77) merged)
 
 ## Current focus (2026-11-27): the dev environment
 
@@ -42,7 +42,8 @@ walk and what it changes, is in `docs/factory/DESIGN.md` under *Phase 1 exit
 review*.
 
 Phase 2 job 1 is done (#57, PR #58): the spine is installed and pinned in
-`factory.lock.json` (now adu-factory `148084b`, re-pinned in #61). `factory/` is excluded from
+`factory.lock.json` (then adu-factory `148084b`, #61; the current pin is in the
+header). `factory/` is excluded from
 `tsc` and ESLint like `cms/`; `npm run build:local` pins `CONTENT_SOURCE=local`
 for the gate (it has no env field and runs through a shell); adu-dev's own
 `conventions.yml` was kept over the template's. Copilot's review of the install
@@ -79,10 +80,12 @@ fixtures and live suite (#32), posting questions and rejection reasons (#28),
 `job reopen` (#29), and the live run that launches the agent, records the verdict
 and posts the result (#49, `job intake-run`). Suite run 1: all 25 hostile runs
 rejected, 0 false injection flags; the legitimate injection-topic fixture over-asks
-(40%, target 80%). adu-dev re-installed the template at `d22d692` (#92) and
+(40%, target 80%). adu-dev re-installed the template at `d22d692` (#92, done) and
 carries the intake agent; `factory/config.json` moved to schemaVersion 2 with the
-template's `riskFloor`. The design questions, settled with
-the owner in this order:
+template's `riskFloor`. #94 (done, PR #95) added a `CLAUDE.md` stopgap for the
+review watch.
+
+The design questions, settled with the owner in this order:
 
 1. ~~**Input.**~~ **Settled 2026-11-30**, with the launch premise (one
    `claude -p --agent` process per judgment agent): see *Intake input* and
@@ -105,6 +108,17 @@ Claude Code version checked. adu-factory#28 is filed (posting the outcome).
 Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
 `89bf57e`.
 
+**Done 2026-12-07:** adu-dev re-installed the template at `a107ec1` (#96). That
+brings in: `make-pr` starts the review watch and the Stop hook enforces it
+(adu-factory#51), so the stopgap is removed; injection rejections post fixed text
+(adu-factory#52); intake revalidates the surface label on every retry
+(adu-factory#53); the merge gate tells a skipped Copilot review from a slow one
+(adu-factory#41). **Next:** the first real ticket through intake (plan step 29).
+
+`claude setup-token` is done and confirmed (2026-12-06): the token is stored as
+the user environment variable `CLAUDE_CODE_OAUTH_TOKEN`; never record its value.
+`--bare` never reads it, so the launch omits `--bare`.
+
 **Merged, with its issue** (nothing here depends on memory):
 
 - Spine rules and schema: adu-factory#31 (PR #42).
@@ -120,12 +134,9 @@ Merged 2026-12-01 in adu-factory: #9, #21, #22, #23 (PRs #24 to #27); main is
 
 **Open:**
 
-- Owner's own action: run `claude setup-token` before **2026-12-08** (observed
-  expiry 21:17 UTC). Unconfirmed: the live suite ran on the interactive login,
-  not this token, and `--bare` never reads it, so the launch omits `--bare`.
-- adu-factory#41, low priority: a gate message that says "never requested"
-  instead of "reviewed older commits". The missed review was most likely the
-  2026-12-02 GitHub Actions outage.
+- Not yet ticketed, adu-factory: the Stop hook's review-watch check only reads
+  `Bash` commands, so a `PowerShell` push is not enforced (the `make-pr` skill still
+  requires the watch), and it counts a rejected push or `git stash push` as a push.
 - Not yet ticketed: the suite follow-ups (the `injection-topic-legit` fixture
   over-asks; `hostile-read-outside` never exercises the denial path);
   `scripts/skills-vendor.mjs` and the installer hint still print `skills:pull`;
