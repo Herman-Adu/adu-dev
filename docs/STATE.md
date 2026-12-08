@@ -4,8 +4,8 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-07 (adu-dev is pinned to adu-factory `a107ec1`, #96: the
-review watch and the intake hardening are installed; the intake agent is built and
+Last updated: 2026-12-08 (adu-dev is pinned to adu-factory `ffd1281`, #102: the
+review-watch deadline and re-review wait are installed; the intake agent is built and
 wired; the template owns the work chain, adu-dev#86 and #87; the Copilot-on-head
 merge gate (#74) and the rung block (#77) merged)
 
@@ -113,7 +113,14 @@ brings in: `make-pr` starts the review watch and the Stop hook enforces it
 (adu-factory#51), so the stopgap is removed; injection rejections post fixed text
 (adu-factory#52); intake revalidates the surface label on every retry
 (adu-factory#53); the merge gate tells a skipped Copilot review from a slow one
-(adu-factory#41). **Next:** the first real ticket through intake (plan step 29).
+(adu-factory#41).
+
+**Done 2026-12-08:** adu-dev re-installed the template at `ffd1281` (#102). That
+brings in: the `make-pr` review watch has a 20-minute deadline (adu-factory#58);
+the merge gate no longer dates review requests by commit date, and can answer
+`cannot tell` (adu-factory#59); `resolve-review-suggestions` waits for the
+re-review before verify (adu-factory#62). **Next:** the first real ticket through
+intake (plan step 29).
 
 `claude setup-token` is done and confirmed (2026-12-06): the token is stored as
 the user environment variable `CLAUDE_CODE_OAUTH_TOKEN`; never record its value.
