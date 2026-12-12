@@ -30,7 +30,7 @@ export default async function CaseStudyPage({ params }: Params) {
   const next = all[(index + 1) % all.length];
 
   return (
-    <main id="main" className="scroll-mt-[116px] sm:scroll-mt-[84px]">
+    <>
       <Container className="pt-[clamp(48px,6vw,88px)]">
         <Link
           href="/work"
@@ -186,6 +186,6 @@ export default async function CaseStudyPage({ params }: Params) {
           </ButtonLink>
         </div>
       </Container>
-    </main>
+    </>
   );
 }
