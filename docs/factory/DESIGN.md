@@ -60,7 +60,7 @@ a decision ticket. **The factory only runs implementation tickets.**
 | Git host | GitHub | PR per job; branch protection and CI apply to every merge (Zazen V2). |
 | Orchestrator | The Claude Code session running `/factory run` | Zazen V2: one orchestrator, background subagents, up to 20 per session. |
 | Runner | This machine, one git worktree per job | Local first; cloud runners are a later phase. |
-| Observability | Job files + a static dashboard | Optional per Matt; start with files. |
+| Observability | Job files + a **live, interactive dashboard** (see *The factory dashboard*). *Was: "a static dashboard", **superseded 2026-12-12**, adu-dev#112.* | Optional per Matt; start with files. |
 
 **All GitHub access goes through `gh api` (REST).** `gh issue` / `gh pr` use
 GraphQL, which is blocked in Claude Code cloud sessions
@@ -375,6 +375,82 @@ The point of the harness is that the same mistake never happens twice.
 - Session-level lessons about how you work go to Claude memory, one fact per
   file, as now.
 
+## The factory dashboard (settled 2026-12-12, adu-dev#112)
+
+**Supersedes** the earlier "static dashboard" wording (*Services*, *Template
+layout*, *Phases*, *Goal and drift signals*). The factory dashboard is **live
+and interactive**: it updates as jobs evolve and is how the owner sees what the
+factory is doing, including GitHub state. The claude.ai "Factory status" page is
+a hand-uploaded snapshot the owner used as a viewing aid while building; it is
+not the factory dashboard and is never part of the factory. It is retired from
+that use once the live dashboard runs and the factory is in use; the owner then
+reuses the page for research, write-ups and journeys.
+
+**What the reference does** (read 2026-12-12 from
+`zazencodes-season-3/src/software-factory-claude-code-v2`, design only): served
+locally; one card per job with its issue and PR, gate and review chips per
+round, risk, cost and time; click a card to read every file the job wrote, each
+opening with a Summary; cost read from Claude Code transcripts; updates by
+polling (`setInterval` plus `fetch`). Its code has no GitHub-activity tiles
+beyond issue and PR links. The owner recalls the video showing GitHub activity
+as clickable tiles: not confirmed by the source, so this design treats GitHub
+state as a way to give more information per job, and aims to improve on the
+reference.
+
+**Decisions** (owner, 2026-12-12):
+
+- **Updates by push.** A local server watches `factory/jobs/*/job.json` and
+  pushes changes to the page. No polling. The spine is the only writer of
+  `job.json`, so the server stays read-only and is still instant.
+- **Read-only first.** Any later action calls `bin/job`, so its illegal-move
+  checks still apply; the dashboard never writes state itself.
+- **Shell early, figures late.** The live-update shell is built against the
+  Phase 1 stub jobs so the mechanism is proven before real agents exist. Real
+  numbers wait for real jobs.
+- **One data contract.** The page reads `job.json` through the spine's
+  versioned schemas (*Cross-project standards*, item 5), so a later agency
+  dashboard reuses it.
+
+**Improvements on the reference** (ideas, not decisions; list and order agreed
+with the owner 2026-12-12):
+
+- *First, the core.* Job cards with per-file summaries. GitHub state per job as
+  tiles that each link to the thing shown: PR draft or ready, Copilot reviewed
+  the head (yes, no, waived), open review threads, `verify` result, merge state;
+  the merge gate already computes most of it. Round loop view with escape and
+  rework signals. Frontier view: ready, blocked and by what, queue order.
+  Needs-you inbox: every `needs-human` and `needs-info` job with its exact
+  question.
+- *Early, guarding problems already hit.* Waiver and fix-only audit trail (head
+  SHA, reason, who). Paid reviews per PR as a counter, so review-once is
+  auditable. Worktrees and dev-server ports. Cost and time by model and role,
+  so a tier change is judged on data.
+- *Later, needing real jobs or a second adapter.* Local loop against Copilot:
+  what the one Copilot review found that local reviewers missed, recorded as an
+  escape and fed to `/retro`. Agent quality over time (the intake suite).
+  Harness drift: the `factory.lock.json` pin against the template head, skill
+  drift, the home repo's settings audit. Spend: Copilot and Claude month to
+  date; Actions minutes against quota for private repos only. Factory jobs and
+  hand-run chain issues in one view. A cross-repo view.
+
+**Constraints.**
+
+- Escape everything rendered: issue and PR text is written by other people and
+  is treated as quoted data everywhere else in the factory. The server binds to
+  localhost and never shows a token.
+- Per-PR Copilot cost cannot be read directly: the billing data is per
+  repository and per day. A per-PR figure is review-run count times the measured
+  cost of one review (68 credits, one data point), labelled an estimate.
+- Claude spend is unverified for this setup. The reference reads an
+  API-equivalent figure from Claude Code transcripts; whether we can is not
+  checked, so it stays an idea.
+- Cross-repo needs one adapter per repo: the Notum testbed has no
+  `factory.lock.json` and a separate bash chain.
+
+*Revisit if:* the push server proves heavier than the page needs (then fall
+back to polling the same files), or the video shows GitHub tiles the source
+lacks (then add them to the first group).
+
 ## Known hazards, and the design answer
 
 | Hazard (source) | Answer |
@@ -408,7 +484,10 @@ factory/
                    surfaces (the project's allowed `surface:*` values)
   checks.json      per-project gate commands
   worktree.json    per-project worktree recipe
-  dashboard.html   reads factory/jobs/*/job.json
+  dashboard/       the live dashboard: a local, read-only server that watches
+                   factory/jobs/*/job.json and pushes to the page
+                   (*The factory dashboard*; was `dashboard.html`, superseded
+                   2026-12-12)
   jobs/            gitignored
 ```
 
@@ -525,7 +604,7 @@ The template carries these into every project, so no project re-decides them.
 |---|---|
 | 0. Prefactoring | Vitest in adu-dev (Q3); `ready-for-agent`, `factory:needs-human` and `surface:*` labels created; overlapping skills and plugins retired (see *Harness hygiene*). |
 | 1. Spine on a sandbox repo (**done 2026-11-30**, see *Phase 1 exit review*) | A throwaway repo with three seeded tickets (one blocked by another) runs end to end: frontier correct, gate fails a broken build, illegal moves refused, kill-and-resume works. Auto-merge off. Spine only: stub agents write canned verdicts. **Exit review.** |
-| 2. adu-dev | Real agent prompts. Two real tickets from a `/to-tickets` run land as reviewed PRs you merge. `factory/dashboard.html` is built here, once real jobs exist. **Exit review.** |
+| 2. adu-dev | Real agent prompts. Two real tickets from a `/to-tickets` run land as reviewed PRs you merge. The live dashboard's shell is built early against stub jobs; real figures fill in once real jobs exist (*The factory dashboard*). **Exit review.** |
 | 3. Notum | One contract → schema → content → adapter chain lands on the dev Strapi, drift gate proven by a deliberately destructive ticket it blocks. Second consumer: tags replace SHA pins. **Exit review.** |
 | 4. Open the throttle | Auto-merge for `low` risk, concurrency 3, cheaper reviewer tier as a measured experiment. **Exit review.** |
 | Later | Cloud runner, ticket sources (error tracker, feedback), dashboard for the agency admin. |
@@ -550,8 +629,11 @@ there:
    human edit before merge.
 
 `job.json` records the timings and counts these need from Phase 1 on.
-`factory/dashboard.html` reads them and is built in Phase 2, once real jobs
-exist; Phase 1 jobs are canned and would only teach the dashboard fiction.
+The live dashboard reads them (*The factory dashboard*). **Superseded
+2026-12-12:** the old rule, "built in Phase 2, once real jobs exist; Phase 1 jobs
+are canned and would only teach the dashboard fiction", is right about the
+numbers and wrong about the mechanism. The live-update shell is proven early on
+canned jobs; the figures stay unfilled until real jobs exist.
 
 ## Phase 1 decisions (settled 2026-11-30)
 

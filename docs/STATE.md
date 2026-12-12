@@ -155,6 +155,14 @@ Then: align adu-dev's settings with the home repo's baseline and decide the Notu
 testbed's profile; and move `DESIGN.md` and the shared standards into the home
 repo in their own PR.
 
+**The factory dashboard is live and interactive** (decided 2026-12-12, #112; see
+`DESIGN.md`, *The factory dashboard*). It is not built yet. The claude.ai
+"Factory status" page is a hand-uploaded snapshot the owner uses to see
+completed work while building; it is a viewing aid, never the factory dashboard.
+It is scaffolding for the build (the factory, `factory-fixture`): once the live
+dashboard runs and the factory is in use, the owner stops using it for status and
+reuses the page for research, write-ups and journeys.
+
 ### Session-start check
 
 Before any work: walk every **Revisit if** trigger in `docs/factory/DESIGN.md`
