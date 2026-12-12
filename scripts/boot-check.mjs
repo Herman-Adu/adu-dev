@@ -1,5 +1,6 @@
 // Boot check: serve the production build and require a 200 from every public route,
-// each carrying exactly one focusable #main (the skip link's target).
+// each carrying exactly one #main, which is also the only main landmark and is focusable
+// (the skip link's target).
 // A green build proves it compiles; this proves it answers. Run after `npm run build`.
 //
 //   node scripts/boot-check.mjs [port]      # always CONTENT_SOURCE=local
@@ -22,9 +23,14 @@ await main();
 
 /** Problem with the skip-link target in a page's HTML, or null when it is sound. */
 function landmarkProblem(html) {
-  const mains = [...html.matchAll(/<main\b[^>]*\sid="main"[^>]*>/gi)].map((m) => m[0]);
-  if (mains.length !== 1) return `${mains.length} elements with id="main" (want exactly 1)`;
-  if (!/\stabindex="-1"/i.test(mains[0])) return `#main is not focusable (no tabindex="-1")`;
+  const tags = [...html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*>/gi)].map((m) => ({ name: m[1].toLowerCase(), tag: m[0] }));
+  // Count targets and landmarks separately: a stray <div id="main"> or a nested <main> must fail.
+  const targets = tags.filter((t) => /\sid=(["']?)main\1[\s>/]/i.test(t.tag));
+  const landmarks = tags.filter((t) => t.name === "main" || /\srole=(["']?)main\1[\s>/]/i.test(t.tag));
+  if (targets.length !== 1) return `${targets.length} elements with id="main" (want exactly 1)`;
+  if (landmarks.length !== 1) return `${landmarks.length} main landmarks (want exactly 1)`;
+  if (targets[0] !== landmarks[0]) return `id="main" is not on the main landmark`;
+  if (!/\stabindex="-1"/i.test(targets[0].tag)) return `#main is not focusable (no tabindex="-1")`;
   return null;
 }
 
