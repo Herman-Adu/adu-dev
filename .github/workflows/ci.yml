@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # ready_for_review: finish-work marks the draft ready, and that starts verify.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -21,6 +23,7 @@ concurrency:
 # title edits without re-running this build.
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -36,31 +39,7 @@ jobs:
 
       - run: npm ci
 
-      # Type errors fail the build by design; this surfaces them first and
-      # fastest, before the slower steps run.
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      # Contract-seam tests: each adapter's parse and local-vs-Strapi parity.
-      - name: Test
-        run: npm test
-
-      # The rules that pass tsc and next build while still being wrong.
-      - name: House rules
-        run: npm run house-rules
-
-      # Matt's skills are pinned; a local edit would silently fork them.
-      - name: Vendored skills unchanged
-        run: npm run skills:check
-
-      # CONTENT_SOURCE=local must always work with no back end running.
-      # Building under it is what keeps that promise true.
-      - name: Build (local content source)
-        run: npm run build
-        env:
-          CONTENT_SOURCE: local
-
-      # Lint joins this list once #16 clears forge-scene.tsx.
+      # The steps worktree.config.json lists: CI and a local `npm run verify`
+      # run the same list, so they cannot diverge. It sets CONTENT_SOURCE=local
+      # itself, which keeps the no-back-end promise tested.
+      - run: npm run verify
