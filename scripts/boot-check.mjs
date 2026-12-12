@@ -22,7 +22,7 @@ await main();
 
 /** Problem with the skip-link target in a page's HTML, or null when it is sound. */
 function landmarkProblem(html) {
-  const mains = [...html.matchAll(/<[a-z][^>]*\sid="main"[^>]*>/gi)].map((m) => m[0]);
+  const mains = [...html.matchAll(/<main\b[^>]*\sid="main"[^>]*>/gi)].map((m) => m[0]);
   if (mains.length !== 1) return `${mains.length} elements with id="main" (want exactly 1)`;
   if (!/\stabindex="-1"/i.test(mains[0])) return `#main is not focusable (no tabindex="-1")`;
   return null;
