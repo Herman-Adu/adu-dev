@@ -6,9 +6,9 @@ type Variant = "primary" | "ghost";
 /** sm is the nav bar; md is everything in page content. */
 type Size = "sm" | "md";
 
-/** 180ms / (.4,0,.2,1) — the UI token from the Foundations board. */
+/** Timing reads --duration-ui and --ease-ui, the UI tokens in globals.css. */
 const base =
-  "inline-flex items-center justify-center rounded-[var(--radius-control)] transition-colors duration-[180ms] ease-[var(--ease-ui)]";
+  "inline-flex items-center justify-center rounded-[var(--radius-control)] transition-colors duration-(--duration-ui) ease-[var(--ease-ui)]";
 
 const sizes: Record<Size, string> = {
   sm: "min-h-[44px] px-[18px] text-[14px] font-medium",

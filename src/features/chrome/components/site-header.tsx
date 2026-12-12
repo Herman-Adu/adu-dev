@@ -15,8 +15,8 @@ import { NAV_LINKS, PRIMARY_CTA } from "../lib/nav-links";
  */
 const GLASS_AT = 8;
 
-/** 180ms / (.4,0,.2,1) — the UI token from the Foundations board. */
-const UI_TRANSITION = "duration-[180ms] ease-[var(--ease-ui)]";
+/** Timing reads --duration-ui and --ease-ui, the UI tokens in globals.css. */
+const UI_TRANSITION = "duration-(--duration-ui) ease-[var(--ease-ui)]";
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
