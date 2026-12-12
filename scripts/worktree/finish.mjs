@@ -204,9 +204,11 @@ export async function finish(issue, env) {
   step("gate", `${reviewed.value.reason}${waived ? " (waived)" : ""}`);
 
   // 6. Merge, pinned to the cleared head: GitHub refuses if it moved.
+  // The title may have been corrected while checks or review were pending: re-read it, so the squash commit carries the title `conventions` last passed.
   let mergeSha;
   try {
-    mergeSha = env.merge(pr.number, pr.title, sha);
+    const title = env.api([`repos/{owner}/{repo}/pulls/${pr.number}`]).title ?? pr.title;
+    mergeSha = env.merge(pr.number, title, sha);
   } catch (e) {
     throw new Stop(`GitHub refused the merge (${failure(e)})`, `if ${base} moved, ${again} brings the branch up to date and tries again`);
   }

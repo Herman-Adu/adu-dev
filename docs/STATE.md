@@ -413,9 +413,9 @@ merge commit passes as `ok (waived)`. Reasoning and the waiver's conditions:
 
 **The rung block** (#77, PR #79). Every station ends by printing the full
 `Rungs for Issue <n>` block, finished rungs ticked and the next one marked, so
-the next station can be pasted into a new terminal. The exception is
-`/finish-work`: it prints no block, and offers the next issue with its
-`start-work #<n>` rung instead. The block is generated from live state by `node scripts/worktree.mjs rungs <issue>`
+the next station can be pasted into a new terminal. `/finish-work` prints
+the finished issue's block too, even when it refuses, and on success also offers
+the next issue with its `start-work #<n>` rung. The block is generated from live state by `node scripts/worktree.mjs rungs <issue>`
 (#84; template only in `scripts/worktree/rungs.mjs`), a `Stop` hook enforces it, and
 `docs/agents/rungs.md` holds the rules. There is no `verify` station since #104: `finish-work`
 marks the PR ready, which starts the `verify` check on GitHub, then merges. `resolve-review-suggestions` ticks only when no thread is left open.
