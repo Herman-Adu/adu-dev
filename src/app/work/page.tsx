@@ -35,7 +35,7 @@ export default async function WorkPage() {
   const studies = await caseStudies.list({});
 
   return (
-    <main id="main" className="scroll-mt-[116px] sm:scroll-mt-[84px]">
+    <>
       <Container className="pt-[clamp(64px,8vw,112px)]">
         <Eyebrow className="mb-9">
           Work · {studies.length} selected {studies.length === 1 ? "build" : "builds"}
@@ -134,6 +134,6 @@ export default async function WorkPage() {
           </ButtonLink>
         </div>
       </Container>
-    </main>
+    </>
   );
 }

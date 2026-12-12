@@ -439,10 +439,10 @@ sessions and returns 403.
 - **Resolved 2026-11-30 (#44):** the 9 `react-hooks/refs` errors in
   `forge-scene.tsx` are fixed and `npm run lint` is a CI gate, also part of
   `npm run verify`.
-- **Open review findings on PR #1**, neither blocking: the 180ms UI duration
-  is hard-coded in two files while its ease is a token; and the skip link
-  targets `#main`, but `id="main"` lives per-page, so every future page has
-  to remember it.
+- **Open review findings on PR #1**: the 180ms UI duration is hard-coded in
+  two files while its ease is a token. (The skip-link target finding is fixed
+  in #108: the root layout owns the single `<main id="main">`, and the boot
+  check asserts it on every route.)
 - **Playwright timing.** Scene 02's pin changes the document height, so a
   fixed `waitForTimeout` after load measures the page before ScrollTrigger
   has refreshed — it reports `max` ≈ 1320 instead of 4020 and every

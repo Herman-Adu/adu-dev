@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function ServicesPage() {
   return (
-    <main id="main" className="scroll-mt-[116px] sm:scroll-mt-[84px]">
+    <>
       <Container className="pt-[clamp(64px,8vw,112px)]">
         <Eyebrow className="mb-9">Services</Eyebrow>
         <h1 className="max-w-[20ch] text-[clamp(40px,7vw,92px)] font-extrabold leading-[0.98] tracking-[-0.04em]">
@@ -138,6 +138,6 @@ export default function ServicesPage() {
           <ButtonLink href="/contact">Start a build</ButtonLink>
         </div>
       </Container>
-    </main>
+    </>
   );
 }
