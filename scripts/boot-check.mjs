@@ -1,4 +1,5 @@
-// Boot check: serve the production build and require a 200 from every public route.
+// Boot check: serve the production build and require a 200 from every public route,
+// each carrying exactly one focusable #main (the skip link's target).
 // A green build proves it compiles; this proves it answers. Run after `npm run build`.
 //
 //   node scripts/boot-check.mjs [port]      # always CONTENT_SOURCE=local
@@ -13,9 +14,28 @@ const port = Number(process.argv[2] ?? 4310);
 const slugs = JSON.parse(
   readFileSync(new URL("../src/features/work/data/work.json", import.meta.url), "utf8"),
 ).map((c) => c.slug);
-const ROUTES = ["/", "/work", ...slugs.map((s) => `/work/${s}`), "/services", "/platform", "/contact"];
+const ROUTES = ["/", "/work", ...slugs.map((s) => `/work/${s}`), "/services", "/platform", "/platform/app", "/contact"];
+// Deliberately unknown: must 404, and the 404 must still sit inside the root layout.
+const NOT_FOUND = "/__boot-check-no-such-route";
 
 await main();
+
+/** Problem with the skip-link target in a page's HTML, or null when it is sound. */
+function landmarkProblem(html) {
+  const mains = [...html.matchAll(/<[a-z][^>]*\sid="main"[^>]*>/gi)].map((m) => m[0]);
+  if (mains.length !== 1) return `${mains.length} elements with id="main" (want exactly 1)`;
+  if (!/\stabindex="-1"/i.test(mains[0])) return `#main is not focusable (no tabindex="-1")`;
+  return null;
+}
+
+async function fetchPage(route) {
+  try {
+    const res = await fetch(`http://localhost:${port}${route}`, { signal: AbortSignal.timeout(5000) });
+    return { status: res.status, html: await res.text() };
+  } catch {
+    return { status: 0, html: "" };
+  }
+}
 
 async function main() {
   // Refuse before spawning: a foreign process on the port would make every probe lie.
@@ -45,10 +65,15 @@ async function main() {
   if (!ready) failures.push("server never answered 200 on /");
   else {
     for (const route of ROUTES) {
-      const s = await statusOf(port, route);
-      console.log(`${s === 200 ? "ok  " : "FAIL"} ${s} ${route}`);
-      if (s !== 200) failures.push(`${route} -> ${s}`);
+      const { status, html } = await fetchPage(route);
+      const problem = status === 200 ? landmarkProblem(html) : `status ${status}`;
+      console.log(`${problem ? "FAIL" : "ok  "} ${status} ${route}${problem ? ` (${problem})` : ""}`);
+      if (problem) failures.push(`${route}: ${problem}`);
     }
+    const nf = await fetchPage(NOT_FOUND);
+    const nfProblem = nf.status !== 404 ? `status ${nf.status} (want 404)` : landmarkProblem(nf.html);
+    console.log(`${nfProblem ? "FAIL" : "ok  "} ${nf.status} ${NOT_FOUND}${nfProblem ? ` (${nfProblem})` : ""}`);
+    if (nfProblem) failures.push(`${NOT_FOUND}: ${nfProblem}`);
   }
   killTree(child.pid);
 

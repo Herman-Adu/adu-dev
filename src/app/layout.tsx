@@ -40,7 +40,16 @@ export default function RootLayout({
           Skip to content
         </a>
         <SiteHeader />
-        {children}
+        {/* The one landmark. tabIndex -1 lets the skip link move focus here;
+            focus:outline-none because the global focus-visible rule would
+            otherwise ring the whole page. Scroll margins clear the sticky header. */}
+        <main
+          id="main"
+          tabIndex={-1}
+          className="scroll-mt-[116px] focus:outline-none sm:scroll-mt-[84px]"
+        >
+          {children}
+        </main>
         <SiteFooter />
       </body>
     </html>
