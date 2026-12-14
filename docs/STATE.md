@@ -4,7 +4,9 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-14 (adu-dev is pinned to adu-factory `6be7b97`, #114: the review gate
+Last updated: 2026-12-14 (adu-dev is pinned to adu-factory `9aa0bdb`, #117: `worktree.mjs
+finish` merges with the PR title as it is at merge time (adu-factory#80). Before that
+`6be7b97`, #114: the review gate
 accepts an owner waiver and a fix-only range since the reviewed head; `make-pr` no longer
 starts a review watch, Copilot is requested manually once per PR (adu-factory#75). Before that
 `83571fd`, #104: Verify moved
@@ -450,10 +452,9 @@ sessions and returns 403.
 - **Resolved 2026-11-30 (#44):** the 9 `react-hooks/refs` errors in
   `forge-scene.tsx` are fixed and `npm run lint` is a CI gate, also part of
   `npm run verify`.
-- **Open review findings on PR #1**: the 180ms UI duration is hard-coded in
-  two files while its ease is a token. (The skip-link target finding is fixed
-  in #108: the root layout owns the single `<main id="main">`, and the boot
-  check asserts it on every route.)
+- **Review findings on PR #1 (#106): both fixed in #108.** The 180ms UI
+  duration is a token, and the root layout owns the single `<main id="main">`
+  skip-link target; the boot check asserts it on every route. None are open.
 - **Playwright timing.** Scene 02's pin changes the document height, so a
   fixed `waitForTimeout` after load measures the page before ScrollTrigger
   has refreshed — it reports `max` ≈ 1320 instead of 4020 and every
