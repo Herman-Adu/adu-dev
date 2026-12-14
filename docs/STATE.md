@@ -4,7 +4,10 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-12 (adu-dev is pinned to adu-factory `83571fd`, #104: Verify moved
+Last updated: 2026-12-14 (adu-dev is pinned to adu-factory `6be7b97`, #114: the review gate
+accepts an owner waiver and a fix-only range since the reviewed head; `make-pr` no longer
+starts a review watch, Copilot is requested manually once per PR (adu-factory#75). Before that
+`83571fd`, #104: Verify moved
 into `finish-work`, which is now `worktree.mjs finish`; CI `verify` runs `npm run verify`,
 skips drafts. Before that `ffd1281`, #102: the review-watch deadline and re-review wait; the intake agent is built and
 wired; the template owns the work chain, adu-dev#86 and #87; the Copilot-on-head
