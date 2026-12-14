@@ -21,7 +21,7 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <main id="main" className="scroll-mt-[116px] sm:scroll-mt-[84px]">
+    <>
       <Container className="py-[clamp(48px,6vw,80px)]">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <Eyebrow>Operator dashboard</Eyebrow>
@@ -55,6 +55,6 @@ export default async function DashboardPage() {
           before it carries anything.
         </p>
       </Container>
-    </main>
+    </>
   );
 }

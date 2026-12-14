@@ -11,9 +11,7 @@ export default async function HomePage() {
   const featured = await caseStudies.list({ featuredOnly: true, limit: 3 });
 
   return (
-    // scroll-mt clears the sticky header: without it the skip link parks
-    // the first 76px of content (108px once the bar wraps) behind the bar.
-    <main id="main" className="scroll-mt-[116px] sm:scroll-mt-[84px]">
+    <>
       {/* The scroll spine, in order. 01 and 06 are deliberately still. */}
       <TitleHold />
       <HeroForge />
@@ -21,6 +19,6 @@ export default async function HomePage() {
       <FleetAssembly />
       <ProofWall studies={featured} />
       <Release />
-    </main>
+    </>
   );
 }

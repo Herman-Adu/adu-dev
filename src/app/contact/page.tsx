@@ -30,7 +30,7 @@ export default function ContactPage() {
   const email = env.NEXT_PUBLIC_CONTACT_EMAIL;
 
   return (
-    <main id="main" className="scroll-mt-[116px] sm:scroll-mt-[84px]">
+    <>
       <Container className="pt-[clamp(64px,8vw,112px)]">
         <Eyebrow className="mb-9">Start a build</Eyebrow>
         <h1 className="max-w-[20ch] text-[clamp(40px,7vw,88px)] font-extrabold leading-[0.98] tracking-[-0.04em]">
@@ -76,6 +76,6 @@ export default function ContactPage() {
           ))}
         </dl>
       </Container>
-    </main>
+    </>
   );
 }
