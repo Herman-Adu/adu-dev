@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "template": "Herman-Adu/adu-factory",
-  "sha": "6be7b9750c8feab4d01e6306f68b38980a5c0214",
-  "installedAt": "2026-12-14T15:21:09.457Z",
+  "sha": "9aa0bdb992c0c4fb8e7012c95eb30714c2124d94",
+  "installedAt": "2026-12-14T18:03:36.256Z",
   "agents": {
     "README.md": "b43be59a95531dd3f3d7a93cb2c7ab19b0cdaa886c0e53fca6edc70cc8e66d97",
     "intake.agent.md": "a17312f2b19565359d16aac78f5baf8a64fe70c1f928b8b57fedf1f637fdfd50"
@@ -14,7 +14,7 @@
     "scripts/skills-vendor.mjs": "57d02723d8e423cbfd57502ff8ff8ded0ab497a4b27d3d834704ccd2eb3d297b",
     "scripts/worktree/checks.mjs": "a5cc4d2ff8c610483b635fb2319160c8225c009cd1fff8ac84dc0a9065e9a760",
     "scripts/worktree/config.mjs": "e39e0a14c533f68c3a661c41ecfa9adf48e878f4b117205c1e3d2105a3817477",
-    "scripts/worktree/finish.mjs": "e664e4dd9f6eb048d0664e8b93575a23f0d4cdfde6ed4977bcd1efe69c281e1c",
+    "scripts/worktree/finish.mjs": "b956112842c01e1f7ff750afd4ca126c70ccec0caa2a2c1282bb2f9ceb6f033b",
     "scripts/worktree/gate.mjs": "5aeba2dbad9e7dd078177f0955f73ff06c5770aa0a3eff8c6bc33a07ddf42b0a",
     "scripts/worktree/lib.mjs": "cde3bc24ce560cb93349f7aed998ede33128da1650d9b1d63ce7e0776cd6365b",
     "scripts/worktree/proc.mjs": "a6b366d21e098836f140e7c9f993c9f9f58adbc4eef9afa9a6ac59478f3e968f",
