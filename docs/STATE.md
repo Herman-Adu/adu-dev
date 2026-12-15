@@ -4,7 +4,9 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-14 (adu-dev is pinned to adu-factory `9aa0bdb`, #117: `worktree.mjs
+Last updated: 2026-12-15 (#111 and #113 status recorded under Open items: the waiver is
+done, the spend script is not built, model routing is policy only. Before that, 2026-12-14:
+adu-dev is pinned to adu-factory `9aa0bdb`, #117: `worktree.mjs
 finish` merges with the PR title as it is at merge time (adu-factory#80). Before that
 `6be7b97`, #114: the review gate
 accepts an owner waiver and a fix-only range since the reviewed head; `make-pr` no longer
@@ -440,6 +442,18 @@ sessions and returns 403.
 
 ## Open items
 
+- **#111, spend guardrails: half done (checked 2026-12-14).**
+  - *Done:* scope 2, the owner waiver. It shipped through #114 (adu-factory#75) as
+    `--waive-review "<reason>"` on `gate` and `finish` in `scripts/worktree.mjs`.
+    `docs/agents/copilot-review.md` has "When Copilot cannot review (no credits)".
+  - *Left:* scope 1, the spend script. `scripts/spend.mjs` does not exist. The one
+    measured review cost (68.17 credits, about $0.68) is in `docs/agents/copilot-review.md`.
+    The script's open question is whether it warns at session start; see #111.
+- **#113, model routing policy: open, docs only.** Nothing in the repo implements it;
+  all four factory roles still run on the strong tier. The policy is not settled, and the
+  implementation follow-up belongs in adu-factory, not here.
+- **#112, factory dashboard:** it shows cost by model and role, so it depends on the
+  two items above. See #111 and #113 for what feeds it.
 - `public/sequences/hero/` is now unused. Keep or delete depending on
   whether a commissioned render is ever planned.
 - **Monogram asset** (the AD orbit mark) still missing. Needed for the
