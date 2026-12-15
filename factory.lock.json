@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "template": "Herman-Adu/adu-factory",
-  "sha": "f03cb4f2378efdb69533cbbbd0b523ea8c9a0501",
-  "installedAt": "2026-12-15T11:56:08.602Z",
+  "sha": "406d236de1018c678e26a825dc6ca8081abc22f5",
+  "installedAt": "2026-12-15T13:33:51.448Z",
   "agents": {
     "README.md": "b43be59a95531dd3f3d7a93cb2c7ab19b0cdaa886c0e53fca6edc70cc8e66d97",
     "intake.agent.md": "a17312f2b19565359d16aac78f5baf8a64fe70c1f928b8b57fedf1f637fdfd50"
   },
   "chain": {
-    "scripts/worktree.mjs": "217d29d9d906c4f48b04ae8c0265cab095cad0918e100d13999beb78eb3e40f0",
+    "scripts/worktree.mjs": "5a5ca47797baf656231aa1a7bf296495add5bda22e7e1a4c21ac0c1375431123",
     "scripts/verify.mjs": "06da9789c9fcfc7bd7b8cd142c6c926edceb04988e98f0b6011421e4afd4920e",
     "scripts/rungs-stop-hook.mjs": "2550824b27bb1b4fbdb560961ddf4e973ca7bd3cf4dfb7b86c7b8bc0a668bb59",
     "scripts/skills-vendor.mjs": "57d02723d8e423cbfd57502ff8ff8ded0ab497a4b27d3d834704ccd2eb3d297b",
@@ -20,7 +20,7 @@
     "scripts/worktree/proc.mjs": "a6b366d21e098836f140e7c9f993c9f9f58adbc4eef9afa9a6ac59478f3e968f",
     "scripts/worktree/range.mjs": "b6a2bd0a2a272fbc896fbc5b4e57ed744e2c749a8cbf4a4c66193d7dc0fb0e4b",
     "scripts/worktree/reinstall.mjs": "417de9192c1a987e67186bc9b96802bb6afce37d1130bb9961ab63b093859f6b",
-    "scripts/worktree/rungs.mjs": "5716bcd212936a492b15f509fc1cf705b58f4a36ec595d7d0b79eafa84135fba",
+    "scripts/worktree/rungs.mjs": "6f6931ebe65c7b8fd554578a2002d573f61e83e8b020f9aed1705ea61e29fc2c",
     "scripts/worktree/stophook.mjs": "e44a24a4eedf8768a93f09c31796d2fa0e239f14770c6e628008987042a64cf7",
     "scripts/worktree/sweep.mjs": "607688dc7102ad988350eda242cef7dd95adfaa0248fa8e1c79304980a81d7cd",
     "scripts/worktree/verify.mjs": "096c1d62f5e439a347d97dcd981aed4f1892f6dd0aa7fe3a813b09842f7acf44",
