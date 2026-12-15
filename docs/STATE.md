@@ -4,7 +4,7 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-15 (#111 and #113 status recorded under Open items: the waiver is
+Last updated: 2026-12-15 (review is local, Copilot off until Jan, #125; #111 and #113 status recorded under Open items: the waiver is
 done, the spend script is not built, model routing is policy only. Before that, 2026-12-14:
 adu-dev is pinned to adu-factory `9aa0bdb`, #117: `worktree.mjs
 finish` merges with the PR title as it is at merge time (adu-factory#80). Before that
@@ -404,27 +404,22 @@ measured against the table in `CLAUDE.md`. It is self-tested — reinstating
 carries the checks CI cannot make: the two review axes, and the five states
 that have to be looked at.
 
-**The independent half is Copilot**, added as a reviewer on the repo. CI and
-`/code-review` are both run by whoever wrote the change, so neither is a gate
-on its own; Copilot is the one reviewer that is not the author. It runs as a
-"Running Copilot Code Review" workflow on each push and posts real review
-threads — it caught two bugs on PR #1 that both the two-axis review and the
-house rules missed.
+**Review is local until Copilot is back (decided 2026-12-15, #122 and #124).**
+Copilot review is off until January (spend, see #111), so `worktree.config.json`
+sets `"review": "local"`. The reviewer is the author's own session: `/code-review`
+then `/house-review`, run on the range. That is not independent of whoever wrote
+the change, and the PR says so. The gate (`node scripts/worktree.mjs gate <pr>
+<head sha>`) passes any head in this mode and posts one comment per head,
+"Local review for head `<sha>`", so the PR records who passed it without a Copilot
+review. There is no resolve rung: no review threads arrive, so
+`/resolve-review-suggestions` is not part of the chain while the mode is local.
+Switching back is one line in `worktree.config.json`; the earlier Copilot design
+(merge gate on the reviewed head, owner waiver) is in `docs/factory/DESIGN.md`,
+"Copilot-on-head merge rule", and `docs/agents/copilot-review.md`.
 
-Adding it is a repo setting, not an API call: `POST
-/pulls/{n}/requested_reviewers` with `copilot-pull-request-reviewer[bot]`
-returns 200 and attaches nobody, and the bot never appears in
-`requested_reviewers` even once it is reviewing. Judge by whether the
-workflow runs, not by the 200.
-
-Threads are resolved with `/resolve-review-suggestions`.
-
-**The merge gate on Copilot's review of the head** (decided 2026-12-01, #74,
-PR #78). GitHub has no rule that blocks a merge until Copilot has reviewed the
-head, so `/finish-work` enforces it: `node scripts/worktree.mjs gate <pr> <head
-sha>` exits `3` unless Copilot reviewed that exact head. An `update-branch`
-merge commit passes as `ok (waived)`. Reasoning and the waiver's conditions:
-`docs/factory/DESIGN.md`, "Copilot-on-head merge rule".
+**Known wrinkle:** the rungs and the gate read `worktree.config.json` from the
+main checkout, not the worktree, so a config change only takes effect once it is
+merged. A PR that flips `review` is still gated by the old mode.
 
 **The rung block** (#77, PR #79). Every station ends by printing the full
 `Rungs for Issue <n>` block, finished rungs ticked and the next one marked, so
@@ -433,7 +428,7 @@ the finished issue's block too, even when it refuses, and on success also offers
 the next issue with its `start-work #<n>` rung. The block is generated from live state by `node scripts/worktree.mjs rungs <issue>`
 (#84; template only in `scripts/worktree/rungs.mjs`), a `Stop` hook enforces it, and
 `docs/agents/rungs.md` holds the rules. There is no `verify` station since #104: `finish-work`
-marks the PR ready, which starts the `verify` check on GitHub, then merges. `resolve-review-suggestions` ticks only when no thread is left open.
+marks the PR ready, which starts the `verify` check on GitHub, then merges. In Copilot mode `resolve-review-suggestions` ticks only when no thread is left open; in local mode that rung does not exist.
 
 `docs/agents/*.md` configures the mattpocock engineering skills. The GitHub
 template there had to be rewritten against `gh api` REST: every `gh issue`
@@ -449,6 +444,7 @@ sessions and returns 403.
   - *Left:* scope 1, the spend script. `scripts/spend.mjs` does not exist. The one
     measured review cost (68.17 credits, about $0.68) is in `docs/agents/copilot-review.md`.
     The script's open question is whether it warns at session start; see #111.
+    Lower priority while Copilot review is off (no review spend to guard until January).
 - **#113, model routing policy: open, docs only.** Nothing in the repo implements it;
   all four factory roles still run on the strong tier. The policy is not settled, and the
   implementation follow-up belongs in adu-factory, not here.
