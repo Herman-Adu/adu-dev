@@ -15,7 +15,7 @@
 CI covers typecheck, the house rules, and a `CONTENT_SOURCE=local` build.
 These are the ones it cannot:
 
-- [ ] An **independent** review: Copilot (Reviewers → Copilot), or a human.
+- [ ] Local review run (`/code-review`, `/house-review`); not independent of the author.
       A self-review is a comment, not an approval — GitHub refuses `APPROVE`
       on your own PR, and an agent reviewing its own diff is not a gate.
 - [ ] `/code-review` run against the merge-base — Standards and Spec
