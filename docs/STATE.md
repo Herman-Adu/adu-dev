@@ -4,7 +4,8 @@ Read this at the start of a session. It is the handoff: what exists, what
 was decided and why, and what is next. Keep it current — it is the only
 thing that survives between sessions.
 
-Last updated: 2026-12-15 (review is local, Copilot off until Jan, #125; #111 and #113 status recorded under Open items: the waiver is
+Last updated: 2026-12-15 (adu-dev is pinned to adu-factory `406d236`, #127: the rung
+block prints the runnable command on each terminal rung, adu-factory#84. Before that, review is local, Copilot off until Jan, #125; #111 and #113 status recorded under Open items: the waiver is
 done, the spend script is not built, model routing is policy only. Before that, 2026-12-14:
 adu-dev is pinned to adu-factory `9aa0bdb`, #117: `worktree.mjs
 finish` merges with the PR title as it is at merge time (adu-factory#80). Before that
