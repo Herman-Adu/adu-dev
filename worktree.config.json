@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
   "base": "main",
-  "review": "local",
   "copy": [
     ".env.local",
     ".env"
